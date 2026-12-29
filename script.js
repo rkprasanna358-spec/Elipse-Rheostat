@@ -70,6 +70,10 @@ const SHADOW_ZONES = {
   penumbra: { radiusX: 0.47, radiusY: 0.09, speedFactor: 0.7 },
   umbra: { radiusX: 0.32, radiusY: 0.055, speedFactor: 0.35 },
 };
+const SHADOW_SWEEP = {
+  amplitude: 0.18,
+  periodSeconds: 120,
+};
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let sceneWidth = 0;
@@ -426,7 +430,13 @@ function drawScene(time, ambientTime = time) {
   drawDome(context, sceneWidth, sceneHeight);
   drawCelestialBodies(context, sceneWidth, sceneHeight);
   drawObservatoryFloor(context, sceneWidth, sceneHeight);
-  drawSolarPenumbra(context, sceneWidth, sceneHeight, ambientTime);
+  drawSolarPenumbra(
+    context,
+    sceneWidth,
+    sceneHeight,
+    ambientTime,
+    getShadowCenterX(elapsed),
+  );
   drawEclipseInstrument(context, sceneWidth, sceneHeight, ambientTime);
   drawLaneMarkings(context, sceneWidth, sceneHeight);
   for (const belt of conveyorBelts) {
@@ -542,8 +552,13 @@ function calculateCollisionBraking(belt, beltWidth, beltHeight) {
   }
 }
 
-function getShadowInfluence(x, y, width, height) {
-  const centerX = width * SHADOW_ZONES.centerX;
+function getShadowCenterX(timeSeconds = elapsed) {
+  const sweepPosition = (Math.sin((timeSeconds / SHADOW_SWEEP.periodSeconds) * Math.PI * 2) + 1) / 2;
+  return SHADOW_ZONES.centerX + SHADOW_SWEEP.amplitude * (sweepPosition * 2 - 1);
+}
+
+function getShadowInfluence(x, y, width, height, timeSeconds = elapsed) {
+  const centerX = width * getShadowCenterX(timeSeconds);
   const centerY = height * SHADOW_ZONES.centerY;
   const umbra = SHADOW_ZONES.umbra;
   const penumbra = SHADOW_ZONES.penumbra;
@@ -871,8 +886,8 @@ function drawObservatoryFloor(ctx, width, height) {
   ctx.restore();
 }
 
-function drawSolarPenumbra(ctx, width, height, time) {
-  const centerX = width * SHADOW_ZONES.centerX;
+function drawSolarPenumbra(ctx, width, height, time, normalizedCenterX) {
+  const centerX = width * normalizedCenterX;
   const sourceY = height * 0.56;
   const horizon = height * 0.745;
   const zoneY = height * SHADOW_ZONES.centerY;
@@ -904,6 +919,19 @@ function drawSolarPenumbra(ctx, width, height, time) {
   ctx.closePath();
   ctx.fillStyle = penumbra;
   ctx.fill();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(centerX, zoneY, zoneWidth, zoneHeight, 0, 0, Math.PI * 2);
+  ctx.clip();
+  const shimmerX = centerX + Math.sin(time * 0.62) * zoneWidth * 0.72;
+  const shimmer = ctx.createLinearGradient(shimmerX - 10, 0, shimmerX + 10, 0);
+  shimmer.addColorStop(0, "rgba(118, 228, 212, 0)");
+  shimmer.addColorStop(0.5, `rgba(162, 248, 229, ${0.13 * pulse})`);
+  shimmer.addColorStop(1, "rgba(118, 228, 212, 0)");
+  ctx.fillStyle = shimmer;
+  ctx.fillRect(shimmerX - 10, zoneY - zoneHeight, 20, zoneHeight * 2);
+  ctx.restore();
 
   const umbra = ctx.createLinearGradient(0, sourceY, 0, height);
   umbra.addColorStop(0, "rgba(8, 14, 20, 0.02)");
