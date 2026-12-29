@@ -31,9 +31,11 @@ const conveyorBelts = [
     x: 0.025,
     y: 0.79,
     width: 0.36,
+    defaultLayout: { x: 0.025, y: 0.79, width: 0.36 },
     speed: 42,
     direction: "right",
     floodDirection: "right",
+    defaultFloodDirection: "right",
     collisionOccurred: false,
     cargo: [
       { position: 0.43, kind: "canister", color: "#76e4d4" },
@@ -45,16 +47,40 @@ const conveyorBelts = [
     x: 0.615,
     y: 0.79,
     width: 0.36,
+    defaultLayout: { x: 0.615, y: 0.79, width: 0.36 },
     speed: 24,
     direction: "left",
     floodDirection: "left",
+    defaultFloodDirection: "left",
     collisionOccurred: false,
     cargo: [
       { position: 0.29, kind: "crate", color: "#91b6d2" },
       { position: 0.48, kind: "orb", color: "#c59bef" },
     ],
   },
+  {
+    id: "C",
+    x: 0.54,
+    y: 0.91,
+    width: 0.42,
+    defaultLayout: { x: 0.54, y: 0.91, width: 0.42 },
+    speed: 38,
+    direction: "right",
+    floodDirection: "right",
+    defaultFloodDirection: "right",
+    collisionOccurred: false,
+    cargo: [
+      { position: 0.22, kind: "crystal", color: "#e7b46b" },
+      { position: 0.68, kind: "orb", color: "#c59bef" },
+    ],
+  },
 ];
+const initialCargoByBelt = new Map(
+  conveyorBelts.map((belt) => [
+    belt.id,
+    belt.cargo.map((cargo) => ({ ...cargo })),
+  ]),
+);
 
 const TIDE_INTERVAL_SECONDS = 12;
 const TIDE_TRANSITION_SECONDS = 2;
@@ -63,6 +89,8 @@ const tide = {
   phase: "flood",
   elapsedSeconds: 0,
   transitionElapsedSeconds: null,
+  intervalSeconds: TIDE_INTERVAL_SECONDS,
+  transitionDurationSeconds: TIDE_TRANSITION_SECONDS,
   movementFactor: 1,
   directionsReversed: false,
 };
@@ -100,24 +128,48 @@ const levels = [
     title: "Tutorial Room",
     context: "Training deck · guided calibration",
     tutorial: true,
+    beltIds: ["A", "B"],
+    speeds: { A: 28, B: 22 },
+    tideIntervalSeconds: TIDE_INTERVAL_SECONDS,
+    tideTransitionSeconds: TIDE_TRANSITION_SECONDS,
+    shadowPeriodSeconds: SHADOW_SWEEP.periodSeconds,
   },
   {
-    name: "Umbra Crossing",
-    label: "UMBRA CROSSING",
-    title: "The umbra crossing",
-    context: "Transfer bay · rail A",
+    name: "The Split Current",
+    label: "THE SPLIT CURRENT",
+    title: "The split current",
+    context: "Dome 04 · branching transfer deck",
+    beltIds: ["A", "B", "C"],
+    speeds: { A: 36, B: 48, C: 40 },
+    layouts: {
+      A: { x: 0.04, y: 0.83, width: 0.42 },
+      B: { x: 0.54, y: 0.76, width: 0.42 },
+      C: { x: 0.54, y: 0.91, width: 0.42 },
+    },
+    tideIntervalSeconds: 8,
+    tideTransitionSeconds: 1.5,
+    shadowPeriodSeconds: 90,
+    splitLayout: true,
+    complexDome: true,
   },
   {
     name: "Deep Orbit",
     label: "DEEP ORBIT",
     title: "Signals from deep orbit",
     context: "Rheostat core · sector 09",
+    beltIds: ["A", "B"],
+    speeds: { A: 42, B: 24 },
+    tideIntervalSeconds: TIDE_INTERVAL_SECONDS,
+    tideTransitionSeconds: TIDE_TRANSITION_SECONDS,
+    shadowPeriodSeconds: SHADOW_SWEEP.periodSeconds,
   },
 ];
 const state = {
   selectedLevel: 0,
   soundEnabled: true,
   selectedBeltId: "A",
+  activeBeltIds: ["A", "B"],
+  shadowPeriodSeconds: SHADOW_SWEEP.periodSeconds,
   tutorialActive: false,
   tutorialStep: 0,
 };
@@ -163,6 +215,10 @@ const tutorialSteps = [
   },
 ];
 let audioContext;
+
+function getActiveBelts() {
+  return conveyorBelts.filter((belt) => state.activeBeltIds.includes(belt.id));
+}
 
 function showMenuView(activeView) {
   for (const view of menuViews) {
@@ -248,6 +304,68 @@ function updateSpeedControl(belt) {
     const change = Number(button.dataset.delta);
     button.disabled = change < 0 ? belt.speed <= minimum : belt.speed >= maximum;
   }
+}
+
+function updateActiveConveyorControls() {
+  for (const [index, beltId] of state.activeBeltIds.entries()) {
+    const control = document.querySelector(`[data-speed-control="${beltId}"]`);
+    if (!control) {
+      throw new Error(`Controls for conveyor ${beltId} are missing.`);
+    }
+    control.hidden = false;
+    control.setAttribute("aria-keyshortcuts", `${index + 1} ArrowUp ArrowDown`);
+  }
+  for (const belt of conveyorBelts) {
+    const control = document.querySelector(`[data-speed-control="${belt.id}"]`);
+    if (!control) {
+      throw new Error(`Controls for conveyor ${belt.id} are missing.`);
+    }
+    control.hidden = !state.activeBeltIds.includes(belt.id);
+  }
+
+  const level = levels[state.selectedLevel];
+  const heading = document.getElementById("controls-title");
+  const eyebrow = heading?.previousElementSibling;
+  const panelIndex = document.querySelector(".control-panel .panel-index");
+  const instructions = document.getElementById("rail-control-instructions");
+  const location = document.querySelector("[data-location-label]");
+  const deck = document.querySelector("[data-location-deck]");
+  const gameCanvas = document.getElementById("game-canvas");
+  const railATitle = document.getElementById("rail-a-title");
+  const railBTitle = document.getElementById("rail-b-title");
+  const railCTitle = document.getElementById("rail-c-title");
+  if (
+    !eyebrow ||
+    !panelIndex ||
+    !instructions ||
+    !location ||
+    !deck ||
+    !(gameCanvas instanceof HTMLCanvasElement) ||
+    !railATitle ||
+    !railBTitle ||
+    !railCTitle
+  ) {
+    throw new Error("Level-specific observatory labels are incomplete.");
+  }
+  eyebrow.textContent = level.splitLayout ? "Split-current rheostats" : "Umbra · penumbra";
+  panelIndex.textContent = String(state.selectedLevel + 1).padStart(2, "0");
+  const railShortcuts = state.activeBeltIds
+    .map((beltId, index) => `${index + 1}/${beltId}`)
+    .join(", ");
+  instructions.firstChild.textContent = level.splitLayout
+    ? `Flood routes feeder cargo to the lighter branch; ebb returns it to Rail A. Select a rail or press ${railShortcuts}; use ↑/↓ for 2 px/s steps.`
+    : `Select a rail or press ${railShortcuts}. Use ↑/↓ for 2 px/s steps; sliders and −/+ also work.`;
+  location.textContent = level.complexDome ? "DOME 04" : "DOME 03";
+  deck.textContent = level.splitLayout ? "SPLIT TRANSFER" : "CELESTIAL DECK";
+  railATitle.textContent = level.splitLayout ? "RAIL A · FEED TRUNK" : "RAIL A · PENUMBRA";
+  railBTitle.textContent = level.splitLayout ? "RAIL B · UPPER BRANCH" : "RAIL B · UMBRA";
+  railCTitle.textContent = "RAIL C · LOWER BRANCH";
+  gameCanvas.setAttribute(
+    "aria-label",
+    level.splitLayout
+      ? "The Split Current observatory dome with a feeder conveyor, two split branch conveyors, and independently controlled flood and ebb currents."
+      : "A star-filled observatory dome with solar shadow zones and moving cargo: a teal canister, amber crystal, blue crate, and violet orbital sphere.",
+  );
 }
 
 function setConveyorSpeed(beltId, requestedSpeed) {
@@ -346,23 +464,7 @@ function configureTutorialRoom() {
   tutorialObjective.elapsedSeconds = 0;
   tutorialObjective.failureReason = null;
   updateTutorialObjectiveHud();
-  tide.phase = "flood";
-  tide.elapsedSeconds = 0;
-  tide.transitionElapsedSeconds = null;
-  tide.movementFactor = 1;
-  tide.directionsReversed = false;
-  reverseConveyorDirections("flood");
-  updateTideHud();
-
-  const startingSpeeds = { A: 28, B: 22 };
-  for (const belt of conveyorBelts) {
-    belt.collisionOccurred = false;
-    belt.cargo[0].position = belt.id === "A" ? 0.43 : 0.29;
-    belt.cargo[1].position = belt.id === "A" ? 0.62 : 0.48;
-    setConveyorSpeed(belt.id, startingSpeeds[belt.id]);
-  }
-
-  selectConveyor("B");
+  configureLevel(levels[0]);
   state.tutorialActive = true;
   tutorialObjective.status = "active";
   tutorialObjective.elapsedSeconds = 0;
@@ -370,6 +472,39 @@ function configureTutorialRoom() {
   updateConveyorCargo(0);
   updateTutorialGuide();
   updateTutorialObjectiveHud();
+}
+
+function configureLevel(level) {
+  state.activeBeltIds = [...level.beltIds];
+  state.shadowPeriodSeconds = level.shadowPeriodSeconds;
+  tide.phase = "flood";
+  tide.elapsedSeconds = 0;
+  tide.transitionElapsedSeconds = null;
+  tide.intervalSeconds = level.tideIntervalSeconds;
+  tide.transitionDurationSeconds = level.tideTransitionSeconds;
+  tide.movementFactor = 1;
+  tide.directionsReversed = false;
+
+  for (const belt of conveyorBelts) {
+    const layout = level.layouts?.[belt.id] || belt.defaultLayout;
+    const startingCargo = initialCargoByBelt.get(belt.id);
+    if (!startingCargo) {
+      throw new Error(`Starting cargo for conveyor ${belt.id} is missing.`);
+    }
+    belt.x = layout.x;
+    belt.y = layout.y;
+    belt.width = layout.width;
+    belt.collisionOccurred = false;
+    belt.cargo = startingCargo.map((cargo) => ({ ...cargo }));
+    belt.floodDirection = level.splitLayout ? "right" : belt.defaultFloodDirection;
+    setConveyorSpeed(belt.id, level.speeds[belt.id] || belt.speed);
+  }
+
+  reverseConveyorDirections("flood");
+  updateTideHud();
+  updateActiveConveyorControls();
+  selectConveyor("A");
+  updateConveyorCargo(0);
 }
 
 function changeTutorialStep(delta) {
@@ -401,7 +536,7 @@ function updateTutorialObjective(deltaSeconds) {
     return;
   }
 
-  if (conveyorBelts.some((belt) => belt.collisionOccurred)) {
+  if (getActiveBelts().some((belt) => belt.collisionOccurred)) {
     tutorialObjective.status = "failure";
     tutorialObjective.failureReason = "collision";
   } else {
@@ -410,9 +545,9 @@ function updateTutorialObjective(deltaSeconds) {
       TUTORIAL_OBJECTIVE_SECONDS,
     );
     if (tutorialObjective.elapsedSeconds >= TUTORIAL_OBJECTIVE_SECONDS) {
-      const calibrated = conveyorBelts.every((belt) =>
-        belt.speed === (belt.id === "A" ? 24 : 20),
-      );
+      const calibrated =
+        conveyorBelts.find((belt) => belt.id === "A").speed === 24 &&
+        conveyorBelts.find((belt) => belt.id === "B").speed === 20;
       tutorialObjective.status = calibrated ? "success" : "failure";
       tutorialObjective.failureReason = calibrated ? null : "deadline";
     }
@@ -486,9 +621,9 @@ function updateTide(deltaSeconds) {
   }
 
   tide.elapsedSeconds += deltaSeconds;
-  if (tide.elapsedSeconds >= TIDE_INTERVAL_SECONDS) {
-    const completedIntervals = Math.floor(tide.elapsedSeconds / TIDE_INTERVAL_SECONDS);
-    tide.elapsedSeconds %= TIDE_INTERVAL_SECONDS;
+  if (tide.elapsedSeconds >= tide.intervalSeconds) {
+    const completedIntervals = Math.floor(tide.elapsedSeconds / tide.intervalSeconds);
+    tide.elapsedSeconds %= tide.intervalSeconds;
     if (completedIntervals % 2 === 1) {
       setTidePhase(tide.phase === "flood" ? "ebb" : "flood");
     }
@@ -510,9 +645,9 @@ function updateTideTransition(deltaSeconds) {
 
   tide.transitionElapsedSeconds = Math.min(
     tide.transitionElapsedSeconds + deltaSeconds,
-    TIDE_TRANSITION_SECONDS,
+    tide.transitionDurationSeconds,
   );
-  const progress = tide.transitionElapsedSeconds / TIDE_TRANSITION_SECONDS;
+  const progress = tide.transitionElapsedSeconds / tide.transitionDurationSeconds;
   const halfProgress = progress < 0.5 ? progress * 2 : (progress - 0.5) * 2;
   const easedProgress = halfProgress * halfProgress * (3 - 2 * halfProgress);
   tide.movementFactor = progress < 0.5 ? 1 - easedProgress : easedProgress;
@@ -531,7 +666,7 @@ function updateTideTransition(deltaSeconds) {
 
 function reverseConveyorDirections(phase) {
   const reverseFlow = phase === "ebb";
-  for (const belt of conveyorBelts) {
+  for (const belt of getActiveBelts()) {
     belt.direction = reverseFlow
       ? belt.floodDirection === "right" ? "left" : "right"
       : belt.floodDirection;
@@ -578,6 +713,7 @@ function startGame() {
   if (level.tutorial) {
     configureTutorialRoom();
   } else {
+    configureLevel(level);
     state.tutorialActive = false;
     tutorialObjective.status = "inactive";
     tutorialObjective.elapsedSeconds = 0;
@@ -699,10 +835,13 @@ document.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (event.key === "1" || event.key === "2") {
-    selectConveyor(event.key === "1" ? "A" : "B", true);
-    event.preventDefault();
-    return;
+  if (/^[1-4]$/.test(event.key)) {
+    const beltId = state.activeBeltIds[Number(event.key) - 1];
+    if (beltId) {
+      selectConveyor(beltId, true);
+      event.preventDefault();
+      return;
+    }
   }
 
   if (
@@ -766,6 +905,9 @@ function drawScene(time, ambientTime = time) {
   drawBackground(context, sceneWidth, sceneHeight);
   drawStars(context, sceneWidth, sceneHeight, ambientTime);
   drawDome(context, sceneWidth, sceneHeight);
+  if (levels[state.selectedLevel].complexDome) {
+    drawComplexDomeDetails(context, sceneWidth, sceneHeight);
+  }
   drawCelestialBodies(context, sceneWidth, sceneHeight);
   drawObservatoryFloor(context, sceneWidth, sceneHeight);
   drawSolarPenumbra(
@@ -777,11 +919,20 @@ function drawScene(time, ambientTime = time) {
   );
   drawEclipseInstrument(context, sceneWidth, sceneHeight, ambientTime);
   drawLaneMarkings(context, sceneWidth, sceneHeight);
-  for (const belt of conveyorBelts) {
+  if (levels[state.selectedLevel].splitLayout) {
+    drawSplitRoutes(context, sceneWidth, sceneHeight);
+  }
+  for (const belt of getActiveBelts()) {
     drawConveyor(context, belt, sceneWidth, sceneHeight, time);
   }
-  drawControlStation(context, sceneWidth * 0.035, sceneHeight * 0.59, sceneWidth * 0.17, sceneHeight * 0.13, "COIL A", "#76e4d4");
-  drawControlStation(context, sceneWidth * 0.795, sceneHeight * 0.59, sceneWidth * 0.17, sceneHeight * 0.13, "PHASE B", "#e7b46b");
+  if (levels[state.selectedLevel].splitLayout) {
+    drawControlStation(context, sceneWidth * 0.035, sceneHeight * 0.58, sceneWidth * 0.15, sceneHeight * 0.13, "FEED A", "#76e4d4");
+    drawControlStation(context, sceneWidth * 0.425, sceneHeight * 0.58, sceneWidth * 0.15, sceneHeight * 0.13, "SPLIT B", "#e7b46b");
+    drawControlStation(context, sceneWidth * 0.815, sceneHeight * 0.58, sceneWidth * 0.15, sceneHeight * 0.13, "SPLIT C", "#c59bef");
+  } else {
+    drawControlStation(context, sceneWidth * 0.035, sceneHeight * 0.59, sceneWidth * 0.17, sceneHeight * 0.13, "COIL A", "#76e4d4");
+    drawControlStation(context, sceneWidth * 0.795, sceneHeight * 0.59, sceneWidth * 0.17, sceneHeight * 0.13, "PHASE B", "#e7b46b");
+  }
   drawPlatform(context, sceneWidth, sceneHeight);
   drawSceneLabels(context, sceneWidth, sceneHeight);
 }
@@ -791,7 +942,7 @@ function updateConveyorCargo(deltaSeconds) {
     return;
   }
 
-  for (const belt of conveyorBelts) {
+  for (const belt of getActiveBelts()) {
     const direction = belt.direction === "right" ? 1 : -1;
     const beltWidth = sceneWidth * belt.width;
     const beltHeight = getConveyorHeight(belt, sceneWidth);
@@ -803,7 +954,7 @@ function updateConveyorCargo(deltaSeconds) {
     calculateCollisionBraking(belt, beltWidth, beltHeight);
 
     if (deltaSeconds > 0) {
-      for (const cargo of belt.cargo) {
+      for (const cargo of [...belt.cargo]) {
         const distance = (
           belt.speed *
           cargo.speedFactor *
@@ -811,7 +962,26 @@ function updateConveyorCargo(deltaSeconds) {
           tide.movementFactor *
           deltaSeconds
         ) / beltWidth;
-        cargo.position = (cargo.position + direction * distance + 1) % 1;
+        const nextPosition = cargo.position + direction * distance;
+        if (
+          levels[state.selectedLevel].splitLayout &&
+          belt.id === "A" &&
+          direction > 0 &&
+          nextPosition >= 1
+        ) {
+          transferCargoToSplitBranch(belt, cargo);
+          continue;
+        }
+        if (
+          levels[state.selectedLevel].splitLayout &&
+          (belt.id === "B" || belt.id === "C") &&
+          direction < 0 &&
+          nextPosition < 0
+        ) {
+          transferCargoToFeedTrunk(belt, cargo);
+          continue;
+        }
+        cargo.position = (nextPosition + 1) % 1;
         applyCargoShadowEffect(belt, cargo, beltHeight);
       }
     }
@@ -819,6 +989,29 @@ function updateConveyorCargo(deltaSeconds) {
     calculateCollisionBraking(belt, beltWidth, beltHeight);
     updateBeltEffectReadout(belt);
   }
+}
+
+function transferCargoToSplitBranch(sourceBelt, cargo) {
+  const branches = getActiveBelts().filter((belt) => belt.id === "B" || belt.id === "C");
+  if (branches.length !== 2) {
+    throw new Error("The split-current level requires two branch conveyors.");
+  }
+  const target = branches.reduce((leastLoaded, branch) =>
+    branch.cargo.length < leastLoaded.cargo.length ? branch : leastLoaded,
+  );
+  sourceBelt.cargo.splice(sourceBelt.cargo.indexOf(cargo), 1);
+  cargo.position = 0.01;
+  target.cargo.push(cargo);
+}
+
+function transferCargoToFeedTrunk(sourceBelt, cargo) {
+  const trunk = getActiveBelts().find((belt) => belt.id === "A");
+  if (!trunk) {
+    throw new Error("The split-current level is missing its feed trunk.");
+  }
+  sourceBelt.cargo.splice(sourceBelt.cargo.indexOf(cargo), 1);
+  cargo.position = 0.99;
+  trunk.cargo.push(cargo);
 }
 
 function applyCargoShadowEffect(belt, cargo, beltHeight) {
@@ -895,7 +1088,7 @@ function calculateCollisionBraking(belt, beltWidth, beltHeight) {
 }
 
 function getShadowCenterX(timeSeconds = elapsed) {
-  const sweepPosition = (Math.sin((timeSeconds / SHADOW_SWEEP.periodSeconds) * Math.PI * 2) + 1) / 2;
+  const sweepPosition = (Math.sin((timeSeconds / state.shadowPeriodSeconds) * Math.PI * 2) + 1) / 2;
   return SHADOW_ZONES.centerX + SHADOW_SWEEP.amplitude * (sweepPosition * 2 - 1);
 }
 
@@ -963,6 +1156,9 @@ function updateBeltEffectReadout(belt) {
   if (!belt.cargo.length) {
     stateName = "clear";
     text = "NO CARGO";
+  }
+  if (levels[state.selectedLevel].splitLayout) {
+    text = `${belt.cargo.length} LOAD · ${text}`;
   }
   indicator.className = `zone-effect-indicator is-${stateName}`;
   if (readout.textContent !== text) {
@@ -1076,6 +1272,35 @@ function drawDome(ctx, width, height) {
   ctx.quadraticCurveTo(centerX, height * 0.54, width * 0.88, height * 0.66);
   ctx.strokeStyle = "rgba(135, 184, 190, 0.1)";
   ctx.stroke();
+  ctx.restore();
+}
+
+function drawComplexDomeDetails(ctx, width, height) {
+  const centerX = width * 0.5;
+  const centerY = height * 0.44;
+  ctx.save();
+  ctx.strokeStyle = "rgba(132, 198, 197, 0.16)";
+  ctx.lineWidth = 1;
+  for (const scale of [0.2, 0.34, 0.48]) {
+    ctx.beginPath();
+    ctx.ellipse(centerX, centerY, width * scale, height * scale * 0.7, 0, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.stroke();
+  }
+  ctx.setLineDash([3, 5]);
+  ctx.strokeStyle = "rgba(231, 180, 107, 0.23)";
+  ctx.beginPath();
+  ctx.ellipse(centerX, centerY, width * 0.42, height * 0.28, -0.08, Math.PI * 1.12, Math.PI * 1.9);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  for (const fraction of [-0.74, -0.48, 0.48, 0.74]) {
+    const endX = centerX + width * fraction * 0.48;
+    ctx.beginPath();
+    ctx.moveTo(centerX, height * 0.11);
+    ctx.quadraticCurveTo(centerX + width * fraction * 0.2, height * 0.28, endX, height * 0.72);
+    ctx.strokeStyle = "rgba(187, 154, 232, 0.16)";
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -1325,6 +1550,10 @@ function drawSolarPenumbra(ctx, width, height, time, normalizedCenterX) {
 }
 
 function drawLaneMarkings(ctx, width, height) {
+  if (levels[state.selectedLevel].splitLayout) {
+    return;
+  }
+
   const horizon = height * 0.745;
   const nearFloor = height * 0.98;
   const lanes = [
@@ -1352,6 +1581,48 @@ function drawLaneMarkings(ctx, width, height) {
     ctx.textAlign = "center";
     ctx.fillText(`LANE ${lane.label}`, width * ((lane.nearLeft + lane.nearRight) / 2), height * 0.91);
   }
+  ctx.restore();
+}
+
+function drawSplitRoutes(ctx, width, height) {
+  const junctionX = width * 0.5;
+  const junctionY = height * 0.845;
+  const branchX = width * 0.54;
+  const branchTopY = height * 0.79;
+  const branchBottomY = height * 0.937;
+
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(118, 228, 212, 0.42)";
+  ctx.beginPath();
+  ctx.moveTo(width * 0.46, height * 0.85);
+  ctx.quadraticCurveTo(width * 0.485, junctionY, junctionX, junctionY);
+  ctx.stroke();
+
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = "rgba(231, 180, 107, 0.68)";
+  ctx.beginPath();
+  ctx.moveTo(junctionX, junctionY);
+  ctx.quadraticCurveTo(width * 0.522, height * 0.83, branchX, branchTopY);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(197, 155, 239, 0.72)";
+  ctx.beginPath();
+  ctx.moveTo(junctionX, junctionY);
+  ctx.quadraticCurveTo(width * 0.522, height * 0.89, branchX, branchBottomY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.beginPath();
+  ctx.arc(junctionX, junctionY, 5, 0, Math.PI * 2);
+  ctx.fillStyle = "#182a30";
+  ctx.fill();
+  ctx.strokeStyle = "#d5c18e";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.font = "7px Consolas, monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(210, 224, 214, 0.82)";
+  ctx.fillText("SPLIT JUNCTION", junctionX, junctionY - 10);
   ctx.restore();
 }
 

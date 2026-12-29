@@ -1159,6 +1159,12 @@ button:focus-visible {
   box-shadow: inset 2px 0 var(--amber);
 }
 
+.control-module[data-speed-control="C"].is-selected {
+  border-bottom-color: rgb(197 155 239 / 42%);
+  background: linear-gradient(90deg, rgb(197 155 239 / 8%), transparent 88%);
+  box-shadow: inset 2px 0 #c59bef;
+}
+
 .control-module:focus-visible {
   border-radius: 3px;
   outline: 1px solid rgb(118 228 212 / 60%);
@@ -1222,6 +1228,11 @@ button:focus-visible {
   box-shadow: 0 0 9px rgb(231 180 107 / 36%);
 }
 
+.speed-meter-violet > span {
+  background: linear-gradient(90deg, #795ea1, #c59bef);
+  box-shadow: 0 0 9px rgb(197 155 239 / 36%);
+}
+
 .speed-adjust-row {
   display: flex;
   align-items: center;
@@ -1260,6 +1271,15 @@ button:focus-visible {
   background: #30271f;
 }
 
+.speed-step-violet {
+  color: #c59bef;
+}
+
+.speed-step-violet:hover:not(:disabled) {
+  border-color: #c59bef;
+  background: #2b2435;
+}
+
 .speed-step-button:disabled {
   cursor: not-allowed;
   opacity: 0.35;
@@ -1281,6 +1301,10 @@ button:focus-visible {
   background: linear-gradient(90deg, #71563c, #27343c);
 }
 
+.speed-slider-violet {
+  background: linear-gradient(90deg, #5e4d76, #27343c);
+}
+
 .speed-slider::-webkit-slider-thumb {
   width: 13px;
   height: 13px;
@@ -1296,6 +1320,11 @@ button:focus-visible {
   box-shadow: 0 0 0 1px var(--amber), 0 0 8px rgb(231 180 107 / 42%);
 }
 
+.speed-slider-violet::-webkit-slider-thumb {
+  background: #c59bef;
+  box-shadow: 0 0 0 1px #c59bef, 0 0 8px rgb(197 155 239 / 42%);
+}
+
 .speed-slider::-moz-range-thumb {
   width: 9px;
   height: 9px;
@@ -1308,6 +1337,11 @@ button:focus-visible {
 .speed-slider-warm::-moz-range-thumb {
   background: var(--amber);
   box-shadow: 0 0 0 1px var(--amber), 0 0 8px rgb(231 180 107 / 42%);
+}
+
+.speed-slider-violet::-moz-range-thumb {
+  background: #c59bef;
+  box-shadow: 0 0 0 1px #c59bef, 0 0 8px rgb(197 155 239 / 42%);
 }
 
 .speed-range-labels {
@@ -1439,6 +1473,10 @@ button:focus-visible {
 
 .state-warm {
   color: var(--amber);
+}
+
+.state-violet {
+  color: #c59bef;
 }
 
 .dial-row {

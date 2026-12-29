@@ -88,8 +88,8 @@
               <button class="level-card" type="button" data-level="1" aria-pressed="false">
                 <span class="level-number">02 <i>AVAILABLE</i></span>
                 <span class="level-orb orb-second" aria-hidden="true"></span>
-                <strong>Umbra Crossing</strong>
-                <span class="level-detail">Transfer bay · Rail A</span>
+                <strong>The Split Current</strong>
+                <span class="level-detail">Three rails · split junction · rapid tides</span>
                 <span class="level-check" aria-hidden="true">✓</span>
               </button>
               <button class="level-card" type="button" data-level="2" aria-pressed="false">
@@ -327,6 +327,53 @@
             </div>
           </section>
 
+          <section
+            class="control-module"
+            data-speed-control="C"
+            aria-labelledby="rail-c-title"
+            aria-describedby="rail-control-instructions"
+            aria-keyshortcuts="3 ArrowUp ArrowDown"
+            tabindex="0"
+            hidden
+          >
+            <div class="module-label">
+              <span id="rail-c-title">RAIL C · LOWER BRANCH</span>
+              <span class="module-state state-violet" data-belt-direction>→ EAST</span>
+            </div>
+            <div class="speed-display">
+              <output class="speed-value" id="speed-value-C" for="speed-slider-C" aria-live="polite">38</output>
+              <span class="speed-unit">SET · PX / SEC</span>
+            </div>
+            <div class="speed-meter speed-meter-violet" aria-hidden="true"><span data-speed-meter="C"></span></div>
+            <div class="speed-adjust-row">
+              <button class="speed-step-button speed-step-violet" type="button" data-speed-adjust="C" data-delta="-2" aria-label="Decrease Rail C speed by 2 pixels per second">−</button>
+              <input
+                class="speed-slider speed-slider-violet"
+                id="speed-slider-C"
+                type="range"
+                min="8"
+                max="72"
+                step="2"
+                value="38"
+                data-speed-slider="C"
+                aria-label="Rail C conveyor speed"
+                aria-valuetext="38 pixels per second, moving right"
+              />
+              <button class="speed-step-button speed-step-violet" type="button" data-speed-adjust="C" data-delta="2" aria-label="Increase Rail C speed by 2 pixels per second">+</button>
+            </div>
+            <div class="zone-effect-readout">
+              <span class="zone-effect-indicator" data-zone-indicator="C" aria-hidden="true"></span>
+              <span class="zone-effect-caption">CARGO</span>
+              <span class="zone-effect-value" data-zone-effect="C">Awaiting shadow field</span>
+            </div>
+            <div class="collision-warning" data-collision-warning="C" role="status" hidden></div>
+            <div class="module-label speed-range-labels">
+              <span>LOW</span>
+              <span>NOMINAL</span>
+              <span>HIGH</span>
+            </div>
+          </section>
+
           <div class="zone-legend" aria-label="Shadow zone speed effects">
             <div><span class="zone-swatch zone-swatch-penumbra" aria-hidden="true"></span><span><strong>Penumbra</strong> · soft shadow, 70% speed</span></div>
             <div><span class="zone-swatch zone-swatch-umbra" aria-hidden="true"></span><span><strong>Umbra</strong> · deep shadow, 35% speed</span></div>
@@ -355,7 +402,7 @@
           <div class="scene-hud">
             <div class="location-chip">
               <span class="location-dot" aria-hidden="true"></span>
-              DOME 03 <span>/</span> CELESTIAL DECK
+              <span data-location-label>DOME 03</span> <span>/</span> <span data-location-deck>CELESTIAL DECK</span>
             </div>
             <div class="scene-coordinate">ALT <strong>28.4°</strong><span> · </span> AZ <strong>061°</strong></div>
           </div>
