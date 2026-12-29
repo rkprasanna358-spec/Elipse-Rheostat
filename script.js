@@ -141,6 +141,7 @@ const levels = [
     context: "Dome 04 · branching transfer deck",
     beltIds: ["A", "B", "C"],
     speeds: { A: 36, B: 48, C: 40 },
+    cargoCounts: { A: 1, B: 1, C: 1 },
     layouts: {
       A: { x: 0.04, y: 0.83, width: 0.42 },
       B: { x: 0.54, y: 0.76, width: 0.42 },
@@ -151,6 +152,11 @@ const levels = [
     shadowPeriodSeconds: 90,
     splitLayout: true,
     complexDome: true,
+    challenge: {
+      durationSeconds: 30,
+      targets: { A: 32, B: 44, C: 38 },
+      requiredTideReversals: 2,
+    },
   },
   {
     name: "Deep Orbit",
@@ -177,6 +183,13 @@ const tutorialObjective = {
   status: "inactive",
   elapsedSeconds: 0,
   failureReason: null,
+};
+const splitChallenge = {
+  status: "inactive",
+  elapsedSeconds: 0,
+  failureReason: null,
+  collisionBeltId: null,
+  tideReversals: 0,
 };
 const tutorialSteps = [
   {
@@ -385,6 +398,7 @@ function setConveyorSpeed(beltId, requestedSpeed) {
   drawScene(elapsed, reducedMotion ? 0 : elapsed);
   updateTutorialGuide();
   updateTutorialObjectiveHud();
+  updateSplitChallengeHud();
 }
 
 function selectConveyor(beltId, focusSlider = false) {
@@ -495,7 +509,11 @@ function configureLevel(level) {
     belt.y = layout.y;
     belt.width = layout.width;
     belt.collisionOccurred = false;
-    belt.cargo = startingCargo.map((cargo) => ({ ...cargo }));
+    const cargoCount = level.cargoCounts?.[belt.id] ?? startingCargo.length;
+    if (cargoCount < 1 || cargoCount > startingCargo.length) {
+      throw new RangeError(`Invalid cargo count for conveyor ${belt.id}.`);
+    }
+    belt.cargo = startingCargo.slice(0, cargoCount).map((cargo) => ({ ...cargo }));
     belt.floodDirection = level.splitLayout ? "right" : belt.defaultFloodDirection;
     setConveyorSpeed(belt.id, level.speeds[belt.id] || belt.speed);
   }
@@ -615,6 +633,128 @@ function updateTutorialObjectiveHud() {
   }
 }
 
+function startSplitChallenge() {
+  splitChallenge.status = "active";
+  splitChallenge.elapsedSeconds = 0;
+  splitChallenge.failureReason = null;
+  splitChallenge.collisionBeltId = null;
+  splitChallenge.tideReversals = 0;
+  updateSplitChallengeHud();
+}
+
+function updateSplitChallenge(deltaSeconds) {
+  if (splitChallenge.status !== "active" || deltaSeconds <= 0) {
+    return;
+  }
+
+  const collidedBelt = getActiveBelts().find((belt) => belt.collisionOccurred);
+  if (collidedBelt) {
+    splitChallenge.status = "failure";
+    splitChallenge.failureReason = "collision";
+    splitChallenge.collisionBeltId = collidedBelt.id;
+  } else {
+    const challenge = levels[state.selectedLevel].challenge;
+    splitChallenge.elapsedSeconds = Math.min(
+      splitChallenge.elapsedSeconds + deltaSeconds,
+      challenge.durationSeconds,
+    );
+    if (splitChallenge.elapsedSeconds >= challenge.durationSeconds) {
+      const calibrated = areSplitTargetsAligned();
+      const survivedTides = splitChallenge.tideReversals >= challenge.requiredTideReversals;
+      splitChallenge.status = calibrated && survivedTides ? "success" : "failure";
+      splitChallenge.failureReason = calibrated ? "tide" : "deadline";
+    }
+  }
+
+  updateSplitChallengeHud();
+}
+
+function areSplitTargetsAligned() {
+  const challenge = levels[state.selectedLevel].challenge;
+  return Object.entries(challenge.targets).every(([beltId, targetSpeed]) =>
+    conveyorBelts.find((belt) => belt.id === beltId).speed === targetSpeed,
+  );
+}
+
+function updateSplitChallengeHud() {
+  const panel = document.getElementById("split-challenge");
+  const countdown = panel?.querySelector("[data-split-countdown]");
+  const tideTarget = panel?.querySelector("[data-split-tide]");
+  const tideCount = panel?.querySelector("[data-split-tide-count]");
+  const contactTarget = panel?.querySelector("[data-split-contact]");
+  const message = panel?.querySelector("[data-split-message]");
+  if (!panel || !countdown || !tideTarget || !tideCount || !contactTarget || !message) {
+    throw new Error("Split-current challenge HUD controls are incomplete.");
+  }
+
+  panel.hidden = splitChallenge.status === "inactive";
+  if (panel.hidden) {
+    return;
+  }
+
+  const challenge = levels[state.selectedLevel].challenge;
+  const remainingSeconds = Math.max(
+    0,
+    Math.ceil(challenge.durationSeconds - splitChallenge.elapsedSeconds),
+  );
+  const countdownText = `00:${String(remainingSeconds).padStart(2, "0")}`;
+  if (countdown.textContent !== countdownText) {
+    countdown.textContent = countdownText;
+  }
+
+  for (const [beltId, targetSpeed] of Object.entries(challenge.targets)) {
+    const target = panel.querySelector(`[data-split-target="${beltId}"]`);
+    const belt = conveyorBelts.find((candidate) => candidate.id === beltId);
+    if (!target || !belt) {
+      throw new Error(`Split-current target for rail ${beltId} is missing.`);
+    }
+    const aligned = belt.speed === targetSpeed;
+    target.classList.toggle("is-complete", aligned);
+    target.setAttribute("aria-label", `Rail ${beltId} target ${targetSpeed} pixels per second ${aligned ? "aligned" : "not aligned"}`);
+  }
+
+  const tidesSurvived = splitChallenge.tideReversals >= challenge.requiredTideReversals;
+  const contacted = splitChallenge.failureReason === "collision";
+  tideCount.textContent =
+    `${Math.min(splitChallenge.tideReversals, challenge.requiredTideReversals)}/${challenge.requiredTideReversals}`;
+  tideTarget.classList.toggle("is-complete", tidesSurvived);
+  contactTarget.classList.toggle("is-complete", !contacted);
+  contactTarget.classList.toggle("is-failed", contacted);
+  panel.classList.toggle("is-success", splitChallenge.status === "success");
+  panel.classList.toggle("is-failure", splitChallenge.status === "failure");
+  panel.classList.toggle("is-urgent", splitChallenge.status === "active" && remainingSeconds <= 6);
+
+  let messageText = "Align Rails A/B/C to 32/44/38 px/s. Survive two tide reversals without same-lane contact; auto-braking warnings are safe.";
+  if (splitChallenge.status === "active" && areSplitTargetsAligned()) {
+    const remainingReversals = Math.max(
+      0,
+      challenge.requiredTideReversals - splitChallenge.tideReversals,
+    );
+    messageText = remainingReversals
+      ? `Targets aligned. Survive ${remainingReversals} more tide ${remainingReversals === 1 ? "reversal" : "reversals"} without cargo contact.`
+      : "Targets aligned and tide changes handled. Keep cargo clear until solar danger.";
+  } else if (splitChallenge.status === "success") {
+    messageText = "SUCCESS — All three targets were aligned at solar danger; two tide reversals were survived with no same-lane cargo contact.";
+  } else if (splitChallenge.failureReason === "collision") {
+    messageText = `FAILURE — Cargo made contact on Rail ${splitChallenge.collisionBeltId}. Warnings and auto-braking are safe; avoid actual contact.`;
+  } else if (splitChallenge.failureReason === "tide") {
+    messageText = "FAILURE — Two tide reversals were not survived before the timer expired.";
+  } else if (splitChallenge.failureReason === "deadline") {
+    messageText = "FAILURE — Solar danger arrived before all three target speeds were aligned.";
+  }
+  if (message.textContent !== messageText) {
+    message.textContent = messageText;
+  }
+  const messageRole = splitChallenge.status === "failure" ? "alert" : "status";
+  const liveMode = splitChallenge.status === "failure" ? "assertive" : "polite";
+  if (message.getAttribute("role") !== messageRole) {
+    message.setAttribute("role", messageRole);
+  }
+  if (message.getAttribute("aria-live") !== liveMode) {
+    message.setAttribute("aria-live", liveMode);
+  }
+}
+
 function updateTide(deltaSeconds) {
   if (deltaSeconds <= 0 || state.tutorialActive || tutorialObjective.status === "active") {
     return;
@@ -635,6 +775,10 @@ function setTidePhase(phase) {
   tide.phase = phase;
   tide.transitionElapsedSeconds = 0;
   tide.directionsReversed = false;
+  if (splitChallenge.status === "active") {
+    splitChallenge.tideReversals += 1;
+    updateSplitChallengeHud();
+  }
   updateTideHud();
 }
 
@@ -705,6 +849,12 @@ function selectLevel(index) {
 
 function startGame() {
   const level = levels[state.selectedLevel];
+  splitChallenge.status = "inactive";
+  splitChallenge.elapsedSeconds = 0;
+  splitChallenge.failureReason = null;
+  splitChallenge.collisionBeltId = null;
+  splitChallenge.tideReversals = 0;
+  updateSplitChallengeHud();
   document.getElementById("mission-title").textContent = level.title;
   document.getElementById("mission-context").textContent = level.context;
   document.getElementById("active-level-label").textContent = level.label;
@@ -720,6 +870,9 @@ function startGame() {
     tutorialObjective.failureReason = null;
     updateTutorialGuide();
     updateTutorialObjectiveHud();
+    if (level.challenge) {
+      startSplitChallenge();
+    }
   }
   document.getElementById("return-menu-button").focus();
   playInterfaceTone();
@@ -730,8 +883,14 @@ function returnToMenu() {
   tutorialObjective.status = "inactive";
   tutorialObjective.elapsedSeconds = 0;
   tutorialObjective.failureReason = null;
+  splitChallenge.status = "inactive";
+  splitChallenge.elapsedSeconds = 0;
+  splitChallenge.failureReason = null;
+  splitChallenge.collisionBeltId = null;
+  splitChallenge.tideReversals = 0;
   updateTutorialGuide();
   updateTutorialObjectiveHud();
+  updateSplitChallengeHud();
   gameScreen.hidden = true;
   menu.hidden = false;
   showMenuView(document.getElementById("menu-home"));
@@ -955,6 +1114,25 @@ function updateConveyorCargo(deltaSeconds) {
 
     if (deltaSeconds > 0) {
       for (const cargo of [...belt.cargo]) {
+        if (cargo.waitingForSplit) {
+          if (direction < 0) {
+            cargo.waitingForSplit = false;
+          } else if (transferCargoToSplitBranch(belt, cargo)) {
+            continue;
+          } else {
+            continue;
+          }
+        }
+        if (cargo.waitingForTrunk) {
+          if (direction > 0) {
+            cargo.waitingForTrunk = false;
+          } else if (transferCargoToFeedTrunk(belt, cargo)) {
+            continue;
+          } else {
+            continue;
+          }
+        }
+
         const distance = (
           belt.speed *
           cargo.speedFactor *
@@ -969,7 +1147,10 @@ function updateConveyorCargo(deltaSeconds) {
           direction > 0 &&
           nextPosition >= 1
         ) {
-          transferCargoToSplitBranch(belt, cargo);
+          if (!transferCargoToSplitBranch(belt, cargo)) {
+            cargo.position = 0.99;
+            cargo.waitingForSplit = true;
+          }
           continue;
         }
         if (
@@ -978,7 +1159,10 @@ function updateConveyorCargo(deltaSeconds) {
           direction < 0 &&
           nextPosition < 0
         ) {
-          transferCargoToFeedTrunk(belt, cargo);
+          if (!transferCargoToFeedTrunk(belt, cargo)) {
+            cargo.position = 0.01;
+            cargo.waitingForTrunk = true;
+          }
           continue;
         }
         cargo.position = (nextPosition + 1) % 1;
@@ -999,9 +1183,15 @@ function transferCargoToSplitBranch(sourceBelt, cargo) {
   const target = branches.reduce((leastLoaded, branch) =>
     branch.cargo.length < leastLoaded.cargo.length ? branch : leastLoaded,
   );
+  const insertionPosition = getSafeLaneInsertionPosition(target, 0.01, 1);
+  if (insertionPosition === null) {
+    return false;
+  }
   sourceBelt.cargo.splice(sourceBelt.cargo.indexOf(cargo), 1);
-  cargo.position = 0.01;
+  cargo.position = insertionPosition;
+  cargo.waitingForSplit = false;
   target.cargo.push(cargo);
+  return true;
 }
 
 function transferCargoToFeedTrunk(sourceBelt, cargo) {
@@ -1009,9 +1199,36 @@ function transferCargoToFeedTrunk(sourceBelt, cargo) {
   if (!trunk) {
     throw new Error("The split-current level is missing its feed trunk.");
   }
+  const insertionPosition = getSafeLaneInsertionPosition(trunk, 0.99, -1);
+  if (insertionPosition === null) {
+    return false;
+  }
   sourceBelt.cargo.splice(sourceBelt.cargo.indexOf(cargo), 1);
-  cargo.position = 0.99;
+  cargo.position = insertionPosition;
+  cargo.waitingForTrunk = false;
   trunk.cargo.push(cargo);
+  return true;
+}
+
+function getSafeLaneInsertionPosition(belt, preferredPosition, direction) {
+  const beltWidth = sceneWidth * belt.width;
+  const objectWidth = Math.max(12, Math.min(18, getConveyorHeight(belt, sceneWidth) * 0.48));
+  const minimumSeparation = (objectWidth + 5) / beltWidth;
+  const attempts = Math.ceil(1 / minimumSeparation);
+
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const candidate = (preferredPosition + direction * attempt * minimumSeparation + 1) % 1;
+    const isClear = belt.cargo.every((cargo) => {
+      const linearDistance = Math.abs(candidate - cargo.position);
+      const circularDistance = Math.min(linearDistance, 1 - linearDistance);
+      return circularDistance >= minimumSeparation;
+    });
+    if (isClear) {
+      return candidate;
+    }
+  }
+
+  return null;
 }
 
 function applyCargoShadowEffect(belt, cargo, beltHeight) {
@@ -1040,8 +1257,12 @@ function calculateCollisionBraking(belt, beltWidth, beltHeight) {
     direction * (first.position - second.position),
   );
   const objectWidth = Math.max(12, Math.min(18, beltHeight * 0.48));
-  const safeDistance = objectWidth + 5;
-  const warningDistance = Math.max(safeDistance + 18, beltWidth * 0.24);
+  const splitLayout = levels[state.selectedLevel].splitLayout;
+  const safeDistance = objectWidth + (splitLayout ? 9 : 5);
+  const warningDistance = Math.max(
+    safeDistance + (splitLayout ? 32 : 18),
+    beltWidth * (splitLayout ? 0.34 : 0.24),
+  );
 
   for (let index = 0; index < orderedCargo.length; index += 1) {
     const follower = orderedCargo[index];
@@ -1949,6 +2170,7 @@ function animationFrame(timestamp) {
   updateTide(deltaSeconds);
   updateConveyorCargo(deltaSeconds);
   updateTutorialObjective(deltaSeconds);
+  updateSplitChallenge(deltaSeconds);
   // Conveyor motion is core game feedback; reduced motion only freezes ambient animation.
   drawScene(elapsed, reducedMotion ? 0 : elapsed);
   requestAnimationFrame(animationFrame);

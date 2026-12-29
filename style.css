@@ -897,6 +897,19 @@ button:focus-visible {
   background: linear-gradient(110deg, rgb(231 180 107 / 6%), transparent 58%), #111a20;
 }
 
+.split-challenge {
+  border-color: rgb(197 155 239 / 38%);
+  background: linear-gradient(110deg, rgb(197 155 239 / 8%), transparent 58%), #111a20;
+}
+
+.split-challenge .tutorial-objective-header .eyebrow {
+  color: #c59bef;
+}
+
+.split-challenge .tutorial-countdown strong {
+  color: #d3b5f3;
+}
+
 .tutorial-objective.is-success {
   border-color: rgb(118 228 212 / 58%);
 }
