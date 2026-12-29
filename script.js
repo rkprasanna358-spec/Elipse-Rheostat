@@ -55,9 +55,13 @@ const conveyorBelts = [
 ];
 
 const TIDE_INTERVAL_SECONDS = 12;
+const TIDE_TRANSITION_SECONDS = 2;
 const tide = {
   phase: "flood",
   elapsedSeconds: 0,
+  transitionElapsedSeconds: null,
+  movementFactor: 1,
+  directionsReversed: false,
 };
 
 const SHADOW_ZONES = {
@@ -217,19 +221,50 @@ function updateTide(deltaSeconds) {
   }
 
   tide.elapsedSeconds += deltaSeconds;
-  if (tide.elapsedSeconds < TIDE_INTERVAL_SECONDS) {
-    return;
+  if (tide.elapsedSeconds >= TIDE_INTERVAL_SECONDS) {
+    const completedIntervals = Math.floor(tide.elapsedSeconds / TIDE_INTERVAL_SECONDS);
+    tide.elapsedSeconds %= TIDE_INTERVAL_SECONDS;
+    if (completedIntervals % 2 === 1) {
+      setTidePhase(tide.phase === "flood" ? "ebb" : "flood");
+    }
   }
-
-  const completedIntervals = Math.floor(tide.elapsedSeconds / TIDE_INTERVAL_SECONDS);
-  tide.elapsedSeconds %= TIDE_INTERVAL_SECONDS;
-  if (completedIntervals % 2 === 1) {
-    setTidePhase(tide.phase === "flood" ? "ebb" : "flood");
-  }
+  updateTideTransition(deltaSeconds);
 }
 
 function setTidePhase(phase) {
   tide.phase = phase;
+  tide.transitionElapsedSeconds = 0;
+  tide.directionsReversed = false;
+  updateTideHud();
+}
+
+function updateTideTransition(deltaSeconds) {
+  if (tide.transitionElapsedSeconds === null) {
+    return;
+  }
+
+  tide.transitionElapsedSeconds = Math.min(
+    tide.transitionElapsedSeconds + deltaSeconds,
+    TIDE_TRANSITION_SECONDS,
+  );
+  const progress = tide.transitionElapsedSeconds / TIDE_TRANSITION_SECONDS;
+  const halfProgress = progress < 0.5 ? progress * 2 : (progress - 0.5) * 2;
+  const easedProgress = halfProgress * halfProgress * (3 - 2 * halfProgress);
+  tide.movementFactor = progress < 0.5 ? 1 - easedProgress : easedProgress;
+
+  if (progress >= 0.5 && !tide.directionsReversed) {
+    reverseConveyorDirections(tide.phase);
+    tide.directionsReversed = true;
+  }
+
+  if (progress >= 1) {
+    tide.movementFactor = 1;
+    tide.transitionElapsedSeconds = null;
+    updateTideHud();
+  }
+}
+
+function reverseConveyorDirections(phase) {
   const reverseFlow = phase === "ebb";
   for (const belt of conveyorBelts) {
     belt.direction = reverseFlow
@@ -237,7 +272,6 @@ function setTidePhase(phase) {
       : belt.floodDirection;
     updateSpeedControl(belt);
   }
-  updateTideHud();
 }
 
 function updateTideHud() {
@@ -248,7 +282,7 @@ function updateTideHud() {
   }
 
   status.dataset.tideState = tide.phase;
-  const labelText = `${tide.phase.toUpperCase()} TIDE`;
+  const labelText = `${tide.phase.toUpperCase()} TIDE${tide.transitionElapsedSeconds === null ? "" : " · REVERSING"}`;
   if (label.textContent !== labelText) {
     label.textContent = labelText;
   }
@@ -426,6 +460,7 @@ function updateConveyorCargo(deltaSeconds) {
           belt.speed *
           cargo.speedFactor *
           cargo.collisionFactor *
+          tide.movementFactor *
           deltaSeconds
         ) / beltWidth;
         cargo.position = (cargo.position + direction * distance + 1) % 1;
@@ -480,8 +515,8 @@ function calculateCollisionBraking(belt, beltWidth, beltHeight) {
     }
 
     const danger = gap <= safeDistance + 1;
-    const followerSpeed = belt.speed * follower.speedFactor;
-    const leaderSpeed = belt.speed * leader.speedFactor;
+    const followerSpeed = belt.speed * follower.speedFactor * tide.movementFactor;
+    const leaderSpeed = belt.speed * leader.speedFactor * tide.movementFactor;
     const closing = followerSpeed > leaderSpeed;
     if (!closing && !danger) {
       continue;
@@ -541,7 +576,12 @@ function updateBeltEffectReadout(belt) {
 
   const zones = [...new Set(belt.cargo.map((cargo) => cargo.zone))];
   const effectiveSpeeds = belt.cargo.map((cargo) =>
-    Math.round(belt.speed * cargo.speedFactor * cargo.collisionFactor),
+    Math.round(
+      belt.speed *
+      cargo.speedFactor *
+      cargo.collisionFactor *
+      tide.movementFactor,
+    ),
   );
   const minimum = Math.min(...effectiveSpeeds);
   const maximum = Math.max(...effectiveSpeeds);
@@ -997,6 +1037,7 @@ function drawConveyor(ctx, belt, sceneWidth, sceneHeight, time) {
       belt.speed *
       influence.speedFactor *
       belt.trackBrakeFactor *
+      tide.movementFactor *
       direction
     ) % spacing;
     const stripeX = baseX + offset;
