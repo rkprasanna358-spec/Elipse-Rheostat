@@ -5,29 +5,226 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Elipse Rheostat — a 2D browser game."
+      content="Elipse Rheostat — a quiet observatory on the edge of the eclipse."
     />
-    <title>Elipse Rheostat</title>
+    <meta name="theme-color" content="#090d14" />
+    <title>Elipse Rheostat — Observatory</title>
     <link rel="stylesheet" href="style.css" />
     <script src="script.js" defer></script>
   </head>
   <body>
     <main class="game-shell">
-      <header class="game-header">
-        <p class="game-eyebrow">2D Browser Game</p>
-        <h1 class="game-title">Elipse Rheostat</h1>
+      <header class="topbar">
+        <div class="brand" aria-label="Elipse Rheostat">
+          <span class="brand-mark" aria-hidden="true">
+            <span class="brand-orbit"></span>
+            <span class="brand-core"></span>
+          </span>
+          <span class="brand-copy">
+            <span class="brand-name">ELIPSE <span>RHEOSTAT</span></span>
+            <span class="brand-subtitle">Observatory station 07</span>
+          </span>
+        </div>
+
+        <div class="topbar-meta">
+          <div class="system-readout">
+            <span class="live-indicator" aria-hidden="true"></span>
+            <span>Systems nominal</span>
+          </div>
+          <span class="topbar-divider" aria-hidden="true"></span>
+          <div class="cycle-readout">
+            <span class="meta-label">CYCLE</span>
+            <span class="meta-value">04 <span class="meta-muted">/ 12</span></span>
+          </div>
+        </div>
       </header>
 
-      <section class="game-frame" aria-label="Game area">
-        <canvas
-          class="game-canvas"
-          id="game-canvas"
-          aria-label="Elipse Rheostat game canvas"
-          role="img"
-        >
-          Your browser does not support the canvas element.
-        </canvas>
+      <section class="mission-heading" aria-labelledby="mission-title">
+        <div>
+          <p class="eyebrow">Outer observatory · night shift</p>
+          <h1 id="mission-title">The quiet side of the <span>eclipse</span></h1>
+        </div>
+        <div class="mission-tag">
+          <span class="tag-symbol" aria-hidden="true">✳</span>
+          <span>FIELD NOTES <strong>07.24</strong></span>
+        </div>
       </section>
+
+      <div class="game-layout">
+        <aside class="control-panel panel" aria-labelledby="controls-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Manual controls</p>
+              <h2 id="controls-title">Rheostat array</h2>
+            </div>
+            <span class="panel-index">01</span>
+          </div>
+
+          <div class="control-module">
+            <div class="module-label">
+              <span>PRIMARY COIL</span>
+              <span class="module-state">STABLE</span>
+            </div>
+            <div class="dial-row">
+              <div class="dial dial-cyan" aria-hidden="true">
+                <span class="dial-tick"></span>
+                <span class="dial-center"></span>
+              </div>
+              <div class="dial-reading">
+                <strong>72<span>%</span></strong>
+                <span class="reading-caption">FIELD STRENGTH</span>
+              </div>
+            </div>
+            <div class="meter-track" aria-hidden="true"><span></span></div>
+            <div class="scale-labels"><span>LOW</span><span>NOMINAL</span><span>HIGH</span></div>
+          </div>
+
+          <div class="control-module">
+            <div class="module-label">
+              <span>PHASE TRIM</span>
+              <span class="module-state state-warm">ADJUSTED</span>
+            </div>
+            <div class="dial-row">
+              <div class="dial dial-amber" aria-hidden="true">
+                <span class="dial-tick"></span>
+                <span class="dial-center"></span>
+              </div>
+              <div class="dial-reading">
+                <strong>−18<span>°</span></strong>
+                <span class="reading-caption">OFFSET ANGLE</span>
+              </div>
+            </div>
+            <div class="phase-scale" aria-hidden="true">
+              <span></span><i></i><span></span>
+            </div>
+            <div class="scale-labels"><span>−90°</span><span>0°</span><span>+90°</span></div>
+          </div>
+
+          <div class="panel-footnote">
+            <span class="footnote-icon" aria-hidden="true">⌁</span>
+            <p>Fine adjustments are <strong>awaiting input</strong>.</p>
+          </div>
+        </aside>
+
+        <section class="observatory" aria-label="Observatory dome and central game area">
+          <div class="scene-hud">
+            <div class="location-chip">
+              <span class="location-dot" aria-hidden="true"></span>
+              DOME 03 <span>/</span> CELESTIAL DECK
+            </div>
+            <div class="scene-coordinate">ALT <strong>28.4°</strong><span> · </span> AZ <strong>061°</strong></div>
+          </div>
+
+          <div class="dome-architecture" aria-hidden="true">
+            <span class="dome-rib rib-one"></span>
+            <span class="dome-rib rib-two"></span>
+            <span class="dome-rib rib-three"></span>
+            <span class="dome-rib rib-four"></span>
+            <span class="dome-horizon"></span>
+          </div>
+
+          <div class="star star-one" aria-hidden="true"></div>
+          <div class="star star-two" aria-hidden="true"></div>
+          <div class="star star-three" aria-hidden="true"></div>
+          <div class="star star-four" aria-hidden="true"></div>
+          <div class="star star-five" aria-hidden="true"></div>
+          <div class="star star-six" aria-hidden="true"></div>
+
+          <div class="instrument-label">
+            <span class="instrument-label-line"></span>
+            <span>HELIOCENTRIC<br />ALIGNMENT ARRAY</span>
+          </div>
+
+          <div class="eclipse-instrument" aria-hidden="true">
+            <div class="orbit orbit-outer"></div>
+            <div class="orbit orbit-middle"></div>
+            <div class="orbit orbit-inner"></div>
+            <div class="orbit-node node-top"></div>
+            <div class="orbit-node node-side"></div>
+            <div class="eclipse-glow"></div>
+            <div class="eclipse-disc"></div>
+            <div class="eclipse-corona"></div>
+            <span class="instrument-crosshair crosshair-horizontal"></span>
+            <span class="instrument-crosshair crosshair-vertical"></span>
+          </div>
+
+          <div class="instrument-caption">
+            <span class="caption-rule"></span>
+            <span class="caption-title">LUNAR BODY <strong>IX</strong></span>
+            <span class="caption-subtitle">UMBRA IN TRANSIT</span>
+          </div>
+
+          <div class="dome-floor" aria-hidden="true"></div>
+          <div class="conveyor conveyor-left" aria-hidden="true">
+            <span class="conveyor-label">TRANSFER RAIL <b>A</b></span>
+            <span class="belt-track"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <span class="belt-end belt-end-left"></span>
+            <span class="belt-end belt-end-right"></span>
+          </div>
+          <div class="conveyor conveyor-right" aria-hidden="true">
+            <span class="conveyor-label">TRANSFER RAIL <b>B</b></span>
+            <span class="belt-track"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <span class="belt-end belt-end-left"></span>
+            <span class="belt-end belt-end-right"></span>
+          </div>
+          <div class="floor-platform" aria-hidden="true">
+            <span class="platform-light"></span>
+            <span class="platform-light"></span>
+            <span class="platform-light"></span>
+            <span class="platform-light"></span>
+            <span class="platform-light"></span>
+          </div>
+
+          <div class="scene-footer">
+            <span><i></i> OBSERVATION IN PROGRESS</span>
+            <span>LOCAL TIME <strong>23:41:08</strong></span>
+          </div>
+        </section>
+
+        <aside class="telemetry-panel panel" aria-labelledby="telemetry-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Live instrumentation</p>
+              <h2 id="telemetry-title">Observatory feed</h2>
+            </div>
+            <span class="signal-icon" aria-hidden="true">⌁</span>
+          </div>
+
+          <div class="telemetry-card">
+            <div class="telemetry-label"><span>CELESTIAL DRIFT</span><span class="trend">↗ 0.8</span></div>
+            <div class="telemetry-value">02.48 <span>°/hr</span></div>
+            <div class="sparkline drift-line" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+
+          <div class="telemetry-card">
+            <div class="telemetry-label"><span>COIL TEMPERATURE</span><span class="trend trend-calm">NOMINAL</span></div>
+            <div class="telemetry-value">18.6 <span>°C</span></div>
+            <div class="temperature-bar" aria-hidden="true"><span></span></div>
+            <div class="range-labels"><span>−20°</span><span>SAFE RANGE</span><span>80°</span></div>
+          </div>
+
+          <div class="signal-card">
+            <span class="signal-orbit" aria-hidden="true"><i></i></span>
+            <div>
+              <span class="signal-label">INCOMING SIGNAL</span>
+              <strong>Quiet band</strong>
+              <span class="signal-detail">No transmission detected</span>
+            </div>
+          </div>
+
+          <div class="telemetry-footer">
+            <span class="sync-dot" aria-hidden="true"></span>
+            FEED SYNCHRONIZED
+          </div>
+        </aside>
+      </div>
+
+      <footer class="statusbar">
+        <span><span class="status-key">ER</span> ELIPSE RHEOSTAT <i>/</i> OBSERVATORY INTERFACE</span>
+        <span>SECTOR 09 <i>·</i> ORBITAL STATION</span>
+      </footer>
     </main>
   </body>
 </html>
