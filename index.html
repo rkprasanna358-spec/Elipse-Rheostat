@@ -191,55 +191,81 @@
         <aside class="control-panel panel" aria-labelledby="controls-title">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">Manual controls</p>
-              <h2 id="controls-title">Rheostat array</h2>
+              <p class="eyebrow">Umbra · penumbra</p>
+              <h2 id="controls-title">Rheostat controls</h2>
             </div>
             <span class="panel-index">01</span>
           </div>
 
-          <div class="control-module">
+          <section class="control-module" data-speed-control="A" aria-labelledby="rail-a-title">
             <div class="module-label">
-              <span>PRIMARY COIL</span>
-              <span class="module-state">STABLE</span>
+              <span id="rail-a-title">RAIL A · PENUMBRA</span>
+              <span class="module-state">→ EAST</span>
             </div>
-            <div class="dial-row">
-              <div class="dial dial-cyan" aria-hidden="true">
-                <span class="dial-tick"></span>
-                <span class="dial-center"></span>
-              </div>
-              <div class="dial-reading">
-                <strong>72<span>%</span></strong>
-                <span class="reading-caption">FIELD STRENGTH</span>
-              </div>
+            <div class="speed-display">
+              <output class="speed-value" id="speed-value-A" for="speed-slider-A" aria-live="polite">42</output>
+              <span class="speed-unit">PX / SEC</span>
             </div>
-            <div class="meter-track" aria-hidden="true"><span></span></div>
-            <div class="scale-labels"><span>LOW</span><span>NOMINAL</span><span>HIGH</span></div>
-          </div>
+            <div class="speed-meter" aria-hidden="true"><span data-speed-meter="A"></span></div>
+            <div class="speed-adjust-row">
+              <button class="speed-step-button" type="button" data-speed-adjust="A" data-delta="-2" aria-label="Decrease Rail A speed by 2 pixels per second">−</button>
+              <input
+                class="speed-slider"
+                id="speed-slider-A"
+                type="range"
+                min="8"
+                max="80"
+                step="2"
+                value="42"
+                data-speed-slider="A"
+                aria-label="Rail A conveyor speed"
+                aria-valuetext="42 pixels per second, moving right"
+              />
+              <button class="speed-step-button" type="button" data-speed-adjust="A" data-delta="2" aria-label="Increase Rail A speed by 2 pixels per second">+</button>
+            </div>
+            <div class="module-label">
+              <span>LOW</span>
+              <span>NOMINAL</span>
+              <span>HIGH</span>
+            </div>
+          </section>
 
-          <div class="control-module">
+          <section class="control-module" data-speed-control="B" aria-labelledby="rail-b-title">
             <div class="module-label">
-              <span>PHASE TRIM</span>
-              <span class="module-state state-warm">ADJUSTED</span>
+              <span id="rail-b-title">RAIL B · UMBRA</span>
+              <span class="module-state state-warm">← WEST</span>
             </div>
-            <div class="dial-row">
-              <div class="dial dial-amber" aria-hidden="true">
-                <span class="dial-tick"></span>
-                <span class="dial-center"></span>
-              </div>
-              <div class="dial-reading">
-                <strong>−18<span>°</span></strong>
-                <span class="reading-caption">OFFSET ANGLE</span>
-              </div>
+            <div class="speed-display">
+              <output class="speed-value" id="speed-value-B" for="speed-slider-B" aria-live="polite">24</output>
+              <span class="speed-unit">PX / SEC</span>
             </div>
-            <div class="phase-scale" aria-hidden="true">
-              <span></span><i></i><span></span>
+            <div class="speed-meter speed-meter-warm" aria-hidden="true"><span data-speed-meter="B"></span></div>
+            <div class="speed-adjust-row">
+              <button class="speed-step-button" type="button" data-speed-adjust="B" data-delta="-2" aria-label="Decrease Rail B speed by 2 pixels per second">−</button>
+              <input
+                class="speed-slider speed-slider-warm"
+                id="speed-slider-B"
+                type="range"
+                min="8"
+                max="60"
+                step="2"
+                value="24"
+                data-speed-slider="B"
+                aria-label="Rail B conveyor speed"
+                aria-valuetext="24 pixels per second, moving left"
+              />
+              <button class="speed-step-button speed-step-warm" type="button" data-speed-adjust="B" data-delta="2" aria-label="Increase Rail B speed by 2 pixels per second">+</button>
             </div>
-            <div class="scale-labels"><span>−90°</span><span>0°</span><span>+90°</span></div>
-          </div>
+            <div class="module-label speed-range-labels">
+              <span>LOW</span>
+              <span>NOMINAL</span>
+              <span>HIGH</span>
+            </div>
+          </section>
 
           <div class="panel-footnote">
             <span class="footnote-icon" aria-hidden="true">⌁</span>
-            <p>Fine adjustments are <strong>awaiting input</strong>.</p>
+            <p>Adjust each field independently. Cargo follows its rail direction.</p>
           </div>
         </aside>
 

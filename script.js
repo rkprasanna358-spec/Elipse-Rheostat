@@ -142,6 +142,49 @@ function playInterfaceTone() {
   oscillator.stop(now + 0.13);
 }
 
+function updateSpeedControl(belt) {
+  const control = document.querySelector(`[data-speed-control="${belt.id}"]`);
+  const slider = document.querySelector(`[data-speed-slider="${belt.id}"]`);
+  const output = document.getElementById(`speed-value-${belt.id}`);
+  const meter = document.querySelector(`[data-speed-meter="${belt.id}"]`);
+
+  if (!(slider instanceof HTMLInputElement) || !control || !output || !meter) {
+    throw new Error(`Speed controls for conveyor ${belt.id} are incomplete.`);
+  }
+
+  const minimum = Number(slider.min);
+  const maximum = Number(slider.max);
+  const ratio = (belt.speed - minimum) / (maximum - minimum);
+  slider.value = String(belt.speed);
+  slider.setAttribute(
+    "aria-valuetext",
+    `${belt.speed} pixels per second, moving ${belt.direction}`,
+  );
+  output.textContent = String(belt.speed);
+  meter.style.width = `${ratio * 100}%`;
+
+  for (const button of control.querySelectorAll("[data-speed-adjust]")) {
+    const change = Number(button.dataset.delta);
+    button.disabled = change < 0 ? belt.speed <= minimum : belt.speed >= maximum;
+  }
+}
+
+function setConveyorSpeed(beltId, requestedSpeed) {
+  const belt = conveyorBelts.find((candidate) => candidate.id === beltId);
+  if (!belt) {
+    throw new RangeError(`Unknown conveyor: ${beltId}`);
+  }
+
+  const slider = document.querySelector(`[data-speed-slider="${beltId}"]`);
+  const minimum = Number(slider.min);
+  const maximum = Number(slider.max);
+  const step = Number(slider.step);
+  const snapped = minimum + Math.round((requestedSpeed - minimum) / step) * step;
+  belt.speed = Math.max(minimum, Math.min(maximum, snapped));
+  updateSpeedControl(belt);
+  drawScene(elapsed);
+}
+
 function selectLevel(index) {
   if (!Number.isInteger(index) || !levels[index]) {
     return;
@@ -190,6 +233,16 @@ document.addEventListener("click", (event) => {
     return;
   }
 
+  if (button.hasAttribute("data-speed-adjust")) {
+    const belt = conveyorBelts.find((candidate) => candidate.id === button.dataset.speedAdjust);
+    if (!belt) {
+      throw new RangeError(`Unknown conveyor: ${button.dataset.speedAdjust}`);
+    }
+    setConveyorSpeed(belt.id, belt.speed + Number(button.dataset.delta));
+    playInterfaceTone();
+    return;
+  }
+
   switch (button.dataset.action) {
     case "toggle-sound":
       state.soundEnabled = !state.soundEnabled;
@@ -221,6 +274,18 @@ document.addEventListener("click", (event) => {
   }
 });
 
+document.addEventListener("input", (event) => {
+  const slider = event.target;
+  if (!(slider instanceof HTMLInputElement) || !slider.hasAttribute("data-speed-slider")) {
+    return;
+  }
+
+  setConveyorSpeed(slider.dataset.speedSlider, Number(slider.value));
+});
+
+for (const belt of conveyorBelts) {
+  updateSpeedControl(belt);
+}
 updateSoundButtons();
 
 function resizeCanvas() {
