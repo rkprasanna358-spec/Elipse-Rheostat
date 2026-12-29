@@ -33,6 +33,7 @@ const conveyorBelts = [
     width: 0.36,
     speed: 42,
     direction: "right",
+    floodDirection: "right",
     cargo: [
       { position: 0.43, kind: "canister", color: "#76e4d4" },
       { position: 0.62, kind: "crystal", color: "#e7b46b" },
@@ -45,12 +46,19 @@ const conveyorBelts = [
     width: 0.36,
     speed: 24,
     direction: "left",
+    floodDirection: "left",
     cargo: [
       { position: 0.29, kind: "crate", color: "#91b6d2" },
       { position: 0.48, kind: "orb", color: "#c59bef" },
     ],
   },
 ];
+
+const TIDE_INTERVAL_SECONDS = 12;
+const tide = {
+  phase: "flood",
+  elapsedSeconds: 0,
+};
 
 const SHADOW_ZONES = {
   centerX: 0.5,
@@ -154,8 +162,15 @@ function updateSpeedControl(belt) {
   const slider = document.querySelector(`[data-speed-slider="${belt.id}"]`);
   const output = document.getElementById(`speed-value-${belt.id}`);
   const meter = document.querySelector(`[data-speed-meter="${belt.id}"]`);
+  const directionIndicator = control?.querySelector("[data-belt-direction]");
 
-  if (!(slider instanceof HTMLInputElement) || !control || !output || !meter) {
+  if (
+    !(slider instanceof HTMLInputElement) ||
+    !control ||
+    !output ||
+    !meter ||
+    !directionIndicator
+  ) {
     throw new Error(`Speed controls for conveyor ${belt.id} are incomplete.`);
   }
 
@@ -167,6 +182,9 @@ function updateSpeedControl(belt) {
     "aria-valuetext",
     `${belt.speed} pixels per second, moving ${belt.direction}`,
   );
+  const directionArrow = belt.direction === "right" ? "→" : "←";
+  const directionName = belt.direction === "right" ? "EAST" : "WEST";
+  directionIndicator.textContent = `${directionArrow} ${directionName}`;
   output.textContent = String(belt.speed);
   meter.style.width = `${ratio * 100}%`;
 
@@ -191,6 +209,49 @@ function setConveyorSpeed(beltId, requestedSpeed) {
   updateSpeedControl(belt);
   updateConveyorCargo(0);
   drawScene(elapsed, reducedMotion ? 0 : elapsed);
+}
+
+function updateTide(deltaSeconds) {
+  if (deltaSeconds <= 0) {
+    return;
+  }
+
+  tide.elapsedSeconds += deltaSeconds;
+  if (tide.elapsedSeconds < TIDE_INTERVAL_SECONDS) {
+    return;
+  }
+
+  const completedIntervals = Math.floor(tide.elapsedSeconds / TIDE_INTERVAL_SECONDS);
+  tide.elapsedSeconds %= TIDE_INTERVAL_SECONDS;
+  if (completedIntervals % 2 === 1) {
+    setTidePhase(tide.phase === "flood" ? "ebb" : "flood");
+  }
+}
+
+function setTidePhase(phase) {
+  tide.phase = phase;
+  const reverseFlow = phase === "ebb";
+  for (const belt of conveyorBelts) {
+    belt.direction = reverseFlow
+      ? belt.floodDirection === "right" ? "left" : "right"
+      : belt.floodDirection;
+    updateSpeedControl(belt);
+  }
+  updateTideHud();
+}
+
+function updateTideHud() {
+  const status = document.querySelector("[data-tide-state]");
+  const label = status?.querySelector("[data-tide-label]");
+  if (!status || !label) {
+    throw new Error("The tide state indicator is missing from the HUD.");
+  }
+
+  status.dataset.tideState = tide.phase;
+  const labelText = `${tide.phase.toUpperCase()} TIDE`;
+  if (label.textContent !== labelText) {
+    label.textContent = labelText;
+  }
 }
 
 function selectLevel(index) {
@@ -294,6 +355,7 @@ document.addEventListener("input", (event) => {
 for (const belt of conveyorBelts) {
   updateSpeedControl(belt);
 }
+updateTideHud();
 updateSoundButtons();
 
 function resizeCanvas() {
@@ -1202,6 +1264,7 @@ function animationFrame(timestamp) {
     : 0;
   previousFrameTimestamp = timestamp;
   elapsed = timestamp / 1000;
+  updateTide(deltaSeconds);
   updateConveyorCargo(deltaSeconds);
   // Conveyor motion is core game feedback; reduced motion only freezes ambient animation.
   drawScene(elapsed, reducedMotion ? 0 : elapsed);

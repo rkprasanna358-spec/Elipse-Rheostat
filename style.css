@@ -1928,6 +1928,29 @@ button:focus-visible {
   box-shadow: 0 0 6px rgb(231 180 107 / 55%);
 }
 
+.scene-footer .tide-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cyan);
+  white-space: nowrap;
+}
+
+.scene-footer .tide-state i {
+  flex: 0 0 auto;
+  background: var(--cyan);
+  box-shadow: 0 0 6px rgb(118 228 212 / 55%);
+}
+
+.scene-footer .tide-state[data-tide-state="ebb"] {
+  color: var(--amber);
+}
+
+.scene-footer .tide-state[data-tide-state="ebb"] i {
+  background: var(--amber);
+  box-shadow: 0 0 6px rgb(231 180 107 / 55%);
+}
+
 .scene-footer strong {
   color: #aab8bd;
   font-weight: 400;
