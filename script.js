@@ -34,6 +34,7 @@ const conveyorBelts = [
     speed: 42,
     direction: "right",
     floodDirection: "right",
+    collisionOccurred: false,
     cargo: [
       { position: 0.43, kind: "canister", color: "#76e4d4" },
       { position: 0.62, kind: "crystal", color: "#e7b46b" },
@@ -47,6 +48,7 @@ const conveyorBelts = [
     speed: 24,
     direction: "left",
     floodDirection: "left",
+    collisionOccurred: false,
     cargo: [
       { position: 0.29, kind: "crate", color: "#91b6d2" },
       { position: 0.48, kind: "orb", color: "#c59bef" },
@@ -56,6 +58,7 @@ const conveyorBelts = [
 
 const TIDE_INTERVAL_SECONDS = 12;
 const TIDE_TRANSITION_SECONDS = 2;
+const TUTORIAL_OBJECTIVE_SECONDS = 45;
 const tide = {
   phase: "flood",
   elapsedSeconds: 0,
@@ -117,8 +120,11 @@ const state = {
   selectedBeltId: "A",
   tutorialActive: false,
   tutorialStep: 0,
-  tutorialActive: false,
-  tutorialStep: 0,
+};
+const tutorialObjective = {
+  status: "inactive",
+  elapsedSeconds: 0,
+  failureReason: null,
 };
 const tutorialSteps = [
   {
@@ -131,25 +137,25 @@ const tutorialSteps = [
   },
   {
     title: "Align Rail A",
-    description: "Use its rheostat to set a gentle target: lower Rail A from 28 to 24 px/s with minus/Down, or drag the slider.",
+    description: "Use its rheostat to set a gentle target: lower Rail A from 28 to exactly 24 px/s with minus/Down, or drag the slider.",
     selectBeltId: "A",
-    isComplete: () => conveyorBelts.find((belt) => belt.id === "A").speed <= 24,
-    incompleteHint: "Lower Rail A to 24 px/s or less to continue.",
+    isComplete: () => conveyorBelts.find((belt) => belt.id === "A").speed === 24,
+    incompleteHint: "Set Rail A to exactly 24 px/s to continue.",
     completeHint: "Good. The cargo readout shows speed after shadow effects.",
   },
   {
     title: "Coordinate Rail B",
-    description: "Select Rail B with the mouse or press 2, then lower it from 22 to 20 px/s. Each belt keeps its own speed.",
+    description: "Select Rail B with the mouse or press 2, then lower it from 22 to exactly 20 px/s. Each belt keeps its own speed.",
     selectBeltId: null,
     isComplete: () =>
       state.selectedBeltId === "B" &&
-      conveyorBelts.find((belt) => belt.id === "B").speed <= 20,
-    incompleteHint: "Select Rail B and lower it to 20 px/s or less.",
+      conveyorBelts.find((belt) => belt.id === "B").speed === 20,
+    incompleteHint: "Select Rail B and set it to exactly 20 px/s.",
     completeHint: "Both belts now have independently tuned speeds.",
   },
   {
     title: "Prevent cargo collisions",
-    description: "Cargo rides with its belt's direction and speed. Watch the gap alerts: automatic braking slows a follower when cargo closes in, then releases as space opens.",
+    description: "Cargo rides with its belt's direction and speed. Watch the gap alerts: automatic braking slows a follower when cargo closes in, then releases as space opens. The 45-second objective continues after this guide.",
     selectBeltId: null,
     isComplete: () => true,
     incompleteHint: "Watch the live cargo readouts and collision alerts.",
@@ -260,6 +266,7 @@ function setConveyorSpeed(beltId, requestedSpeed) {
   updateConveyorCargo(0);
   drawScene(elapsed, reducedMotion ? 0 : elapsed);
   updateTutorialGuide();
+  updateTutorialObjectiveHud();
 }
 
 function selectConveyor(beltId, focusSlider = false) {
@@ -335,6 +342,10 @@ function updateTutorialGuide() {
 function configureTutorialRoom() {
   state.tutorialActive = false;
   state.tutorialStep = 0;
+  tutorialObjective.status = "inactive";
+  tutorialObjective.elapsedSeconds = 0;
+  tutorialObjective.failureReason = null;
+  updateTutorialObjectiveHud();
   tide.phase = "flood";
   tide.elapsedSeconds = 0;
   tide.transitionElapsedSeconds = null;
@@ -345,6 +356,7 @@ function configureTutorialRoom() {
 
   const startingSpeeds = { A: 28, B: 22 };
   for (const belt of conveyorBelts) {
+    belt.collisionOccurred = false;
     belt.cargo[0].position = belt.id === "A" ? 0.43 : 0.29;
     belt.cargo[1].position = belt.id === "A" ? 0.62 : 0.48;
     setConveyorSpeed(belt.id, startingSpeeds[belt.id]);
@@ -352,8 +364,12 @@ function configureTutorialRoom() {
 
   selectConveyor("B");
   state.tutorialActive = true;
+  tutorialObjective.status = "active";
+  tutorialObjective.elapsedSeconds = 0;
+  tutorialObjective.failureReason = null;
   updateConveyorCargo(0);
   updateTutorialGuide();
+  updateTutorialObjectiveHud();
 }
 
 function changeTutorialStep(delta) {
@@ -380,8 +396,92 @@ function changeTutorialStep(delta) {
   updateTutorialGuide();
 }
 
+function updateTutorialObjective(deltaSeconds) {
+  if (tutorialObjective.status !== "active" || deltaSeconds <= 0) {
+    return;
+  }
+
+  if (conveyorBelts.some((belt) => belt.collisionOccurred)) {
+    tutorialObjective.status = "failure";
+    tutorialObjective.failureReason = "collision";
+  } else {
+    tutorialObjective.elapsedSeconds = Math.min(
+      tutorialObjective.elapsedSeconds + deltaSeconds,
+      TUTORIAL_OBJECTIVE_SECONDS,
+    );
+    if (tutorialObjective.elapsedSeconds >= TUTORIAL_OBJECTIVE_SECONDS) {
+      const calibrated = conveyorBelts.every((belt) =>
+        belt.speed === (belt.id === "A" ? 24 : 20),
+      );
+      tutorialObjective.status = calibrated ? "success" : "failure";
+      tutorialObjective.failureReason = calibrated ? null : "deadline";
+    }
+  }
+
+  updateTutorialObjectiveHud();
+}
+
+function updateTutorialObjectiveHud() {
+  const panel = document.getElementById("tutorial-objective");
+  const countdown = panel?.querySelector("[data-objective-countdown]");
+  const targetA = panel?.querySelector("[data-objective-target='A']");
+  const targetB = panel?.querySelector("[data-objective-target='B']");
+  const collisionTarget = panel?.querySelector("[data-objective-collision]");
+  const message = panel?.querySelector("[data-objective-message]");
+  if (!panel || !countdown || !targetA || !targetB || !collisionTarget || !message) {
+    throw new Error("Tutorial objective HUD controls are incomplete.");
+  }
+
+  panel.hidden = tutorialObjective.status === "inactive";
+  if (panel.hidden) {
+    return;
+  }
+
+  const remainingSeconds = Math.max(
+    0,
+    Math.ceil(TUTORIAL_OBJECTIVE_SECONDS - tutorialObjective.elapsedSeconds),
+  );
+  const countdownText = `00:${String(remainingSeconds).padStart(2, "0")}`;
+  if (countdown.textContent !== countdownText) {
+    countdown.textContent = countdownText;
+  }
+
+  const railAReady = conveyorBelts.find((belt) => belt.id === "A").speed === 24;
+  const railBReady = conveyorBelts.find((belt) => belt.id === "B").speed === 20;
+  targetA.classList.toggle("is-complete", railAReady);
+  targetB.classList.toggle("is-complete", railBReady);
+  collisionTarget.classList.toggle("is-complete", tutorialObjective.failureReason !== "collision");
+  collisionTarget.classList.toggle("is-failed", tutorialObjective.failureReason === "collision");
+  panel.classList.toggle("is-success", tutorialObjective.status === "success");
+  panel.classList.toggle("is-failure", tutorialObjective.status === "failure");
+  panel.classList.toggle("is-urgent", tutorialObjective.status === "active" && remainingSeconds <= 10);
+
+  const calibrated = railAReady && railBReady;
+  let messageText = "Set Rail A to 24 px/s and Rail B to 20 px/s before solar danger. Warnings trigger safe auto-braking.";
+  if (tutorialObjective.status === "active" && calibrated) {
+    messageText = "Calibration aligned. Hold both target speeds and keep cargo clear until the timer ends.";
+  } else if (tutorialObjective.status === "success") {
+    messageText = "SUCCESS — Both rheostats stayed aligned and the cargo remained collision-free through the danger point.";
+  } else if (tutorialObjective.failureReason === "collision") {
+    messageText = "FAILURE — Cargo made contact before the danger point. Restart Tutorial Room and try again.";
+  } else if (tutorialObjective.failureReason === "deadline") {
+    messageText = "FAILURE — Solar danger arrived before both rheostats were correctly calibrated.";
+  }
+  if (message.textContent !== messageText) {
+    message.textContent = messageText;
+  }
+  const messageRole = tutorialObjective.status === "failure" ? "alert" : "status";
+  const liveMode = tutorialObjective.status === "failure" ? "assertive" : "polite";
+  if (message.getAttribute("role") !== messageRole) {
+    message.setAttribute("role", messageRole);
+  }
+  if (message.getAttribute("aria-live") !== liveMode) {
+    message.setAttribute("aria-live", liveMode);
+  }
+}
+
 function updateTide(deltaSeconds) {
-  if (deltaSeconds <= 0 || state.tutorialActive) {
+  if (deltaSeconds <= 0 || state.tutorialActive || tutorialObjective.status === "active") {
     return;
   }
 
@@ -479,7 +579,11 @@ function startGame() {
     configureTutorialRoom();
   } else {
     state.tutorialActive = false;
+    tutorialObjective.status = "inactive";
+    tutorialObjective.elapsedSeconds = 0;
+    tutorialObjective.failureReason = null;
     updateTutorialGuide();
+    updateTutorialObjectiveHud();
   }
   document.getElementById("return-menu-button").focus();
   playInterfaceTone();
@@ -487,7 +591,11 @@ function startGame() {
 
 function returnToMenu() {
   state.tutorialActive = false;
+  tutorialObjective.status = "inactive";
+  tutorialObjective.elapsedSeconds = 0;
+  tutorialObjective.failureReason = null;
   updateTutorialGuide();
+  updateTutorialObjectiveHud();
   gameScreen.hidden = true;
   menu.hidden = false;
   showMenuView(document.getElementById("menu-home"));
@@ -749,6 +857,10 @@ function calculateCollisionBraking(belt, beltWidth, beltHeight) {
       ? (leader.position - follower.position + 1) % 1
       : (follower.position - leader.position + 1) % 1;
     const gap = gapFraction * beltWidth;
+
+    if (gap <= objectWidth) {
+      belt.collisionOccurred = true;
+    }
 
     if (gap > warningDistance) {
       continue;
@@ -1565,6 +1677,7 @@ function animationFrame(timestamp) {
   elapsed = timestamp / 1000;
   updateTide(deltaSeconds);
   updateConveyorCargo(deltaSeconds);
+  updateTutorialObjective(deltaSeconds);
   // Conveyor motion is core game feedback; reduced motion only freezes ambient animation.
   drawScene(elapsed, reducedMotion ? 0 : elapsed);
   requestAnimationFrame(animationFrame);
