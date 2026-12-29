@@ -25,10 +25,38 @@ const stars = [
   { x: 0.89, y: 0.55, size: 1.2, phase: 0.6 },
 ];
 
+const conveyorBelts = [
+  {
+    id: "A",
+    x: 0.025,
+    y: 0.79,
+    width: 0.36,
+    speed: 42,
+    direction: "right",
+    cargo: [
+      { position: 0.2, kind: "canister", color: "#76e4d4" },
+      { position: 0.68, kind: "crystal", color: "#e7b46b" },
+    ],
+  },
+  {
+    id: "B",
+    x: 0.615,
+    y: 0.79,
+    width: 0.36,
+    speed: 24,
+    direction: "left",
+    cargo: [
+      { position: 0.28, kind: "crate", color: "#91b6d2" },
+      { position: 0.76, kind: "canister", color: "#d7a8df" },
+    ],
+  },
+];
+
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let sceneWidth = 0;
 let sceneHeight = 0;
 let elapsed = 0;
+let previousFrameTimestamp = 0;
 
 const menu = document.getElementById("main-menu");
 const gameScreen = document.getElementById("game-screen");
@@ -231,12 +259,28 @@ function drawScene(time) {
   drawSolarPenumbra(context, sceneWidth, sceneHeight, time);
   drawEclipseInstrument(context, sceneWidth, sceneHeight, time);
   drawLaneMarkings(context, sceneWidth, sceneHeight);
-  drawConveyor(context, sceneWidth * 0.025, sceneHeight * 0.79, sceneWidth * 0.36, "A", time, 1);
-  drawConveyor(context, sceneWidth * 0.615, sceneHeight * 0.79, sceneWidth * 0.36, "B", time, -1);
+  for (const belt of conveyorBelts) {
+    drawConveyor(context, belt, sceneWidth, sceneHeight, time);
+  }
   drawControlStation(context, sceneWidth * 0.035, sceneHeight * 0.59, sceneWidth * 0.17, sceneHeight * 0.13, "COIL A", "#76e4d4");
   drawControlStation(context, sceneWidth * 0.795, sceneHeight * 0.59, sceneWidth * 0.17, sceneHeight * 0.13, "PHASE B", "#e7b46b");
   drawPlatform(context, sceneWidth, sceneHeight);
   drawSceneLabels(context, sceneWidth, sceneHeight);
+}
+
+function updateConveyorCargo(deltaSeconds) {
+  if (!sceneWidth || deltaSeconds <= 0) {
+    return;
+  }
+
+  for (const belt of conveyorBelts) {
+    const direction = belt.direction === "right" ? 1 : -1;
+    const distance = (belt.speed * deltaSeconds) / (sceneWidth * belt.width);
+
+    for (const cargo of belt.cargo) {
+      cargo.position = (cargo.position + direction * distance + 1) % 1;
+    }
+  }
 }
 
 function drawBackground(ctx, width, height) {
@@ -583,18 +627,22 @@ function drawLaneMarkings(ctx, width, height) {
   ctx.restore();
 }
 
-function drawConveyor(ctx, x, y, width, label, time, direction) {
+function drawConveyor(ctx, belt, sceneWidth, sceneHeight, time) {
+  const x = sceneWidth * belt.x;
+  const y = sceneHeight * belt.y;
+  const width = sceneWidth * belt.width;
   const height = Math.max(28, Math.min(42, width * 0.13));
   const radius = 4;
+  const direction = belt.direction === "right" ? 1 : -1;
 
   ctx.save();
   roundedRect(ctx, x, y, width, height, radius);
-  const belt = ctx.createLinearGradient(0, y, 0, y + height);
-  belt.addColorStop(0, "#34444a");
-  belt.addColorStop(0.24, "#1c282e");
-  belt.addColorStop(0.78, "#10171d");
-  belt.addColorStop(1, "#26363c");
-  ctx.fillStyle = belt;
+  const beltGradient = ctx.createLinearGradient(0, y, 0, y + height);
+  beltGradient.addColorStop(0, "#34444a");
+  beltGradient.addColorStop(0.24, "#1c282e");
+  beltGradient.addColorStop(0.78, "#10171d");
+  beltGradient.addColorStop(1, "#26363c");
+  ctx.fillStyle = beltGradient;
   ctx.fill();
   ctx.clip();
 
@@ -604,7 +652,7 @@ function drawConveyor(ctx, x, y, width, label, time, direction) {
   ctx.fillRect(x, y + height - 5, width, 2);
 
   const spacing = 15;
-  const offset = (time * 13 * direction) % spacing;
+  const offset = (time * belt.speed * direction) % spacing;
   ctx.strokeStyle = "rgba(157, 181, 179, 0.52)";
   ctx.lineWidth = 2;
   for (let stripe = -spacing; stripe < width + spacing; stripe += spacing) {
@@ -634,10 +682,74 @@ function drawConveyor(ctx, x, y, width, label, time, direction) {
     ctx.fill();
   }
 
+  for (const cargo of belt.cargo) {
+    const cargoX = x + cargo.position * width;
+    drawCargo(ctx, cargoX, y + height * 0.28, height, cargo.kind, cargo.color);
+  }
+
   ctx.fillStyle = "#91a4a7";
-  ctx.font = "9px Consolas, monospace";
+  ctx.font = "6px Consolas, monospace";
   ctx.textAlign = "left";
-  ctx.fillText(`TRANSFER RAIL ${label}`, x + 3, y - 6);
+  ctx.fillText(`RAIL ${belt.id}`, x + 3, y - 6);
+  ctx.textAlign = "right";
+  const arrow = belt.direction === "right" ? "→" : "←";
+  ctx.fillText(`${belt.speed} px/s ${arrow}`, x + width - 3, y - 6);
+}
+
+function drawCargo(ctx, x, y, beltHeight, kind, color) {
+  const itemWidth = Math.max(12, Math.min(18, beltHeight * 0.48));
+  const itemHeight = Math.max(10, Math.min(15, beltHeight * 0.42));
+  const baseY = y + itemHeight * 0.62;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(x, baseY + 2, itemWidth * 0.62, 2.5, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+  ctx.fill();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 7;
+
+  if (kind === "crystal") {
+    const crystal = ctx.createLinearGradient(x - itemWidth / 2, y, x + itemWidth / 2, y + itemHeight);
+    crystal.addColorStop(0, "#f3d9a8");
+    crystal.addColorStop(0.48, color);
+    crystal.addColorStop(1, "#765d70");
+    ctx.beginPath();
+    ctx.moveTo(x, y - itemHeight * 0.55);
+    ctx.lineTo(x + itemWidth * 0.48, y);
+    ctx.lineTo(x + itemWidth * 0.3, y + itemHeight * 0.7);
+    ctx.lineTo(x, y + itemHeight);
+    ctx.lineTo(x - itemWidth * 0.3, y + itemHeight * 0.7);
+    ctx.lineTo(x - itemWidth * 0.48, y);
+    ctx.closePath();
+    ctx.fillStyle = crystal;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 242, 213, 0.75)";
+    ctx.stroke();
+  } else {
+    roundedRect(ctx, x - itemWidth / 2, y - itemHeight * 0.45, itemWidth, itemHeight, 2);
+    const body = ctx.createLinearGradient(x, y - itemHeight / 2, x, y + itemHeight);
+    body.addColorStop(0, "#566973");
+    body.addColorStop(0.48, "#1a2730");
+    body.addColorStop(1, "#0b1117");
+    ctx.fillStyle = body;
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fillRect(x - itemWidth * 0.32, y - 1, itemWidth * 0.64, 2);
+    if (kind === "crate") {
+      ctx.strokeStyle = "rgba(214, 231, 236, 0.7)";
+      ctx.beginPath();
+      ctx.moveTo(x - itemWidth * 0.32, y - itemHeight * 0.2);
+      ctx.lineTo(x + itemWidth * 0.32, y + itemHeight * 0.34);
+      ctx.moveTo(x + itemWidth * 0.32, y - itemHeight * 0.2);
+      ctx.lineTo(x - itemWidth * 0.32, y + itemHeight * 0.34);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 function drawControlStation(ctx, x, y, width, height, label, accent) {
@@ -764,7 +876,12 @@ function roundedRect(ctx, x, y, width, height, radius) {
 }
 
 function animationFrame(timestamp) {
+  const deltaSeconds = previousFrameTimestamp
+    ? Math.min((timestamp - previousFrameTimestamp) / 1000, 0.05)
+    : 0;
+  previousFrameTimestamp = timestamp;
   elapsed = timestamp / 1000;
+  updateConveyorCargo(deltaSeconds);
   drawScene(elapsed);
   if (!reducedMotion) {
     requestAnimationFrame(animationFrame);
