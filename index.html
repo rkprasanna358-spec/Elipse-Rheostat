@@ -130,7 +130,7 @@
               <article class="instruction-card">
                 <span class="instruction-index">03</span>
                 <h3>Balance the flow</h3>
-                <p>Tune both rails independently and track cargo-speed and collision alerts. Penumbra slows cargo to 70%; umbra to 35%.</p>
+                <p>Track cargo-speed, tide, and collision alerts. Penumbra slows cargo to 70%, umbra to 35%; auto-braking is safe, but contact loses. Pause/resume with the controls or Escape; Restart resets the level.</p>
               </article>
             </div>
             <button class="menu-button menu-button-primary instructions-continue" type="button" data-action="play">
@@ -167,6 +167,20 @@
           <div class="cycle-readout">
             <span class="meta-label">CYCLE</span>
             <span class="meta-value">04 <span class="meta-muted">/ 12</span></span>
+          </div>
+          <div class="game-control-actions" role="group" aria-label="Game controls">
+            <button class="game-control-button" id="pause-game-button" type="button" data-action="pause-game" aria-label="Pause game" hidden>
+              <span class="game-control-symbol" aria-hidden="true">Ⅱ</span>
+              <span class="game-control-label">Pause</span>
+            </button>
+            <button class="game-control-button" id="resume-game-button" type="button" data-action="resume-game" aria-label="Resume game" hidden>
+              <span class="game-control-symbol" aria-hidden="true">▶</span>
+              <span class="game-control-label">Resume</span>
+            </button>
+            <button class="game-control-button" id="restart-game-button" type="button" data-action="restart-game" aria-label="Restart level" hidden>
+              <span class="game-control-symbol" aria-hidden="true">↻</span>
+              <span class="game-control-label">Restart</span>
+            </button>
           </div>
           <button class="sound-toggle game-sound" type="button" data-action="toggle-sound" aria-pressed="true" aria-label="Mute game sounds">
             <span class="sound-icon" aria-hidden="true">♫</span>
@@ -442,7 +456,7 @@
           <div class="panel-footnote">
             <span class="footnote-icon" aria-hidden="true">⌁</span>
             <p id="rail-control-instructions">
-              Click a rail or press 1/2 to select it. Use ↑/↓ for 2 px/s steps; sliders and −/+ also work.
+              Click a rail or press 1/2 to select it. Use ↑/↓ for 2 px/s steps; sliders and −/+ also work. Press Escape to pause or resume.
               <span class="control-selection-status" data-selected-belt-status role="status" aria-live="polite">Selected rail A</span>
             </p>
           </div>
@@ -522,6 +536,19 @@
         <span><span class="status-key">ER</span> ELIPSE RHEOSTAT <i>/</i> <span id="active-level-label">FIRST LIGHT</span></span>
         <span>SECTOR 09 <i>·</i> ORBITAL STATION</span>
       </footer>
+
+      <div class="game-state-overlay" id="game-state-overlay" hidden>
+        <section class="game-state-dialog" role="dialog" aria-modal="true" aria-labelledby="game-state-title" aria-describedby="game-state-copy">
+          <p class="eyebrow" id="game-state-kicker">SIMULATION HOLD</p>
+          <h2 id="game-state-title">Mission paused</h2>
+          <p id="game-state-copy">The tide, cargo, solar cycle, and mission clock are paused.</p>
+          <div class="game-state-actions">
+            <button class="menu-button menu-button-primary" type="button" data-action="resume-game">Resume</button>
+            <button class="menu-button" type="button" data-action="restart-game">Restart level</button>
+            <button class="back-button" type="button" data-action="back-home">Return to menu</button>
+          </div>
+        </section>
+      </div>
       </div>
     </main>
   </body>

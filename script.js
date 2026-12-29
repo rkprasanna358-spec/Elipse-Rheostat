@@ -193,6 +193,7 @@ const levels = [
 ];
 const state = {
   selectedLevel: 0,
+  gameStatus: "menu",
   soundEnabled: true,
   selectedBeltId: "A",
   activeBeltIds: ["A", "B"],
@@ -521,7 +522,7 @@ function updateConveyorAudio() {
     return;
   }
 
-  const totalSpeed = gameScreen.hidden
+  const totalSpeed = gameScreen.hidden || state.gameStatus !== "playing"
     ? 0
     : getActiveBelts().reduce((sum, belt) => sum + belt.speed, 0);
   const targetGain = state.soundEnabled
@@ -534,6 +535,96 @@ function updateConveyorAudio() {
   const now = audioContext.currentTime;
   movementGain.gain.cancelScheduledValues(now);
   movementGain.gain.setTargetAtTime(targetGain, now, 0.18);
+}
+
+function setGameStatus(status, messageOverride = "") {
+  const validStatuses = ["menu", "playing", "paused", "won", "lost"];
+  if (!validStatuses.includes(status)) {
+    throw new RangeError(`Unknown game status: ${status}`);
+  }
+
+  const previousStatus = state.gameStatus;
+  const overlay = document.getElementById("game-state-overlay");
+  const dialog = overlay?.querySelector(".game-state-dialog");
+  const kicker = document.getElementById("game-state-kicker");
+  const title = document.getElementById("game-state-title");
+  const copy = document.getElementById("game-state-copy");
+  const pauseButton = document.getElementById("pause-game-button");
+  const resumeButton = document.getElementById("resume-game-button");
+  const restartButton = document.getElementById("restart-game-button");
+  const overlayResume = overlay?.querySelector("[data-action='resume-game']");
+  const overlayRestart = overlay?.querySelector("[data-action='restart-game']");
+  const overlayMenu = overlay?.querySelector("[data-action='back-home']");
+  if (
+    !overlay ||
+    !dialog ||
+    !kicker ||
+    !title ||
+    !copy ||
+    !pauseButton ||
+    !resumeButton ||
+    !restartButton ||
+    !overlayResume ||
+    !overlayRestart ||
+    !overlayMenu
+  ) {
+    throw new Error("Game-state controls are incomplete.");
+  }
+
+  state.gameStatus = status;
+  const overlayVisible = status === "paused" || status === "won" || status === "lost";
+  overlay.hidden = !overlayVisible;
+  dialog.dataset.status = status;
+  pauseButton.hidden = status !== "playing";
+  resumeButton.hidden = status !== "paused";
+  restartButton.hidden = status === "menu";
+  overlayResume.hidden = status !== "paused";
+  overlayRestart.hidden = status === "menu";
+  overlayMenu.hidden = status === "menu";
+
+  if (status === "paused") {
+    kicker.textContent = "SIMULATION HOLD";
+    title.textContent = "Mission paused";
+    copy.textContent = "Cargo, conveyor flow, tide, solar sweep, and the mission clock are paused.";
+  } else if (status === "won") {
+    kicker.textContent = "MISSION COMPLETE";
+    title.textContent = "Observatory secured";
+    copy.textContent = `You completed ${levels[state.selectedLevel].name}. Restart this level or return to the menu.`;
+  } else if (status === "lost") {
+    kicker.textContent = "MISSION FAILURE";
+    title.textContent = "Mission lost";
+    const failureReason = tutorialObjective.failureReason || splitChallenge.failureReason;
+    const defaultCopy = failureReason === "collision"
+      ? "Cargo made contact. Restart the level and keep the rails safely spaced."
+      : failureReason === "tide"
+        ? "The required tide reversals were not survived before solar danger."
+        : "The objective deadline passed before the required alignment was complete.";
+    copy.textContent = messageOverride || defaultCopy;
+  }
+
+  if (overlayVisible) {
+    const focusTarget = status === "paused" ? overlayResume : overlayRestart;
+    focusTarget.focus();
+  } else if (status === "playing" && previousStatus !== "playing") {
+    pauseButton.focus();
+  }
+  updateConveyorAudio();
+}
+
+function pauseGame() {
+  if (state.gameStatus !== "playing") {
+    return;
+  }
+  setGameStatus("paused");
+  playSound("button");
+}
+
+function resumeGame() {
+  if (state.gameStatus !== "paused") {
+    return;
+  }
+  setGameStatus("playing");
+  playSound("button");
 }
 
 function playTone(
@@ -699,8 +790,8 @@ function updateActiveConveyorControls() {
     .map((beltId, index) => `${index + 1}/${beltId}`)
     .join(", ");
   instructions.firstChild.textContent = level.splitLayout
-    ? `Flood routes feeder cargo to the lighter branch; ebb returns it to Rail A. Select a rail or press ${railShortcuts}; use ↑/↓ for 2 px/s steps.`
-    : `Select a rail or press ${railShortcuts}. Use ↑/↓ for 2 px/s steps; sliders and −/+ also work.`;
+    ? `Flood routes feeder cargo to the lighter branch; ebb returns it to Rail A. Select a rail or press ${railShortcuts}; use ↑/↓ for 2 px/s steps. Escape pauses/resumes.`
+    : `Select a rail or press ${railShortcuts}. Use ↑/↓ for 2 px/s steps; sliders and −/+ also work. Escape pauses/resumes.`;
   location.textContent = level.complexDome ? "DOME 04" : "DOME 03";
   deck.textContent = level.splitLayout ? "SPLIT TRANSFER" : "CELESTIAL DECK";
   railATitle.textContent = level.splitLayout ? "RAIL A · FEED TRUNK" : "RAIL A · PENUMBRA";
@@ -938,7 +1029,9 @@ function updateTutorialObjective(deltaSeconds) {
   }
 
   if (tutorialObjective.status !== "active") {
-    playSound(tutorialObjective.status === "success" ? "complete" : "failure");
+    const outcome = tutorialObjective.status === "success" ? "won" : "lost";
+    setGameStatus(outcome);
+    playSound(outcome === "won" ? "complete" : "failure");
   }
   updateTutorialObjectiveHud();
 }
@@ -1038,7 +1131,9 @@ function updateSplitChallenge(deltaSeconds) {
   }
 
   if (splitChallenge.status !== "active") {
-    playSound(splitChallenge.status === "success" ? "complete" : "failure");
+    const outcome = splitChallenge.status === "success" ? "won" : "lost";
+    setGameStatus(outcome);
+    playSound(outcome === "won" ? "complete" : "failure");
   }
   updateSplitChallengeHud();
 }
@@ -1228,6 +1323,7 @@ function selectLevel(index) {
 
 function startGame() {
   const level = levels[state.selectedLevel];
+  elapsed = 0;
   scoreState.total = 0;
   scoreState.collisionCount = 0;
   scoreState.elapsedSeconds = 0;
@@ -1244,6 +1340,7 @@ function startGame() {
   document.getElementById("active-level-label").textContent = level.label;
   menu.hidden = true;
   gameScreen.hidden = false;
+  setGameStatus("playing");
   if (level.tutorial) {
     configureTutorialRoom();
   } else {
@@ -1261,7 +1358,6 @@ function startGame() {
   scoreState.active = true;
   updateGameHud();
   updateConveyorAudio();
-  document.getElementById("return-menu-button").focus();
   playSound("button");
 }
 
@@ -1281,8 +1377,8 @@ function returnToMenu() {
   updateSplitChallengeHud();
   gameScreen.hidden = true;
   menu.hidden = false;
+  setGameStatus("menu");
   showMenuView(document.getElementById("menu-home"));
-  updateConveyorAudio();
   playSound("button");
 }
 
@@ -1347,6 +1443,15 @@ document.addEventListener("click", (event) => {
     case "launch-level":
       startGame();
       break;
+    case "pause-game":
+      pauseGame();
+      break;
+    case "resume-game":
+      resumeGame();
+      break;
+    case "restart-game":
+      startGame();
+      break;
     case "back-home":
       if (!gameScreen.hidden) {
         returnToMenu();
@@ -1370,8 +1475,19 @@ document.addEventListener("focusin", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && state.gameStatus !== "menu") {
+    if (state.gameStatus === "playing") {
+      pauseGame();
+    } else if (state.gameStatus === "paused") {
+      resumeGame();
+    }
+    event.preventDefault();
+    return;
+  }
+
   if (
     gameScreen.hidden ||
+    state.gameStatus !== "playing" ||
     event.altKey ||
     event.ctrlKey ||
     event.metaKey ||
@@ -1684,17 +1800,20 @@ function calculateCollisionBraking(belt, beltWidth, beltHeight) {
     belt.collisionWarning = true;
     if (danger) {
       belt.collisionDanger = true;
+      belt.collisionStopped = true;
+      follower.collisionFactor = 0;
+      belt.trackBrakeFactor = 0;
+      belt.collisionBraking = true;
+      continue;
     }
     if (!closing) {
       continue;
     }
 
-    const brakeFactor = danger
-      ? 0
-      : Math.max(0, Math.min(1, (gap - safeDistance) / (warningDistance - safeDistance)));
-    if (danger) {
-      belt.collisionStopped = true;
-    }
+    const brakeFactor = Math.max(
+      0,
+      Math.min(1, (gap - safeDistance) / (warningDistance - safeDistance)),
+    );
     follower.collisionFactor = Math.min(follower.collisionFactor, brakeFactor);
     belt.trackBrakeFactor = Math.min(belt.trackBrakeFactor, brakeFactor);
     belt.collisionBraking = belt.collisionBraking || brakeFactor < 1;
@@ -2619,20 +2738,35 @@ function animationFrame(timestamp) {
     ? Math.min((timestamp - previousFrameTimestamp) / 1000, 0.05)
     : 0;
   previousFrameTimestamp = timestamp;
-  elapsed = timestamp / 1000;
-  const previousMissionSecond = Math.floor(scoreState.elapsedSeconds);
-  if (scoreState.active && deltaSeconds > 0) {
-    scoreState.elapsedSeconds += deltaSeconds;
-    if (Math.floor(scoreState.elapsedSeconds) !== previousMissionSecond) {
-      updateGameHud();
+  if (state.gameStatus === "playing") {
+    elapsed += deltaSeconds;
+    const previousMissionSecond = Math.floor(scoreState.elapsedSeconds);
+    if (scoreState.active && deltaSeconds > 0) {
+      scoreState.elapsedSeconds += deltaSeconds;
+      if (Math.floor(scoreState.elapsedSeconds) !== previousMissionSecond) {
+        updateGameHud();
+      }
+    }
+    updateTide(deltaSeconds);
+    updateConveyorCargo(deltaSeconds);
+    updateTutorialObjective(deltaSeconds);
+    if (state.gameStatus === "playing") {
+      updateSplitChallenge(deltaSeconds);
+    }
+    const level = levels[state.selectedLevel];
+    if (state.gameStatus === "playing" && !level.tutorial && !level.challenge) {
+      const collidedBelt = getActiveBelts().find((belt) => belt.collisionOccurred);
+      if (collidedBelt) {
+        setGameStatus(
+          "lost",
+          `Cargo made contact on Rail ${collidedBelt.id}. Restart this sector and keep the cargo safely spaced.`,
+        );
+        playSound("failure");
+      }
     }
   }
-  updateTide(deltaSeconds);
-  updateConveyorCargo(deltaSeconds);
-  updateTutorialObjective(deltaSeconds);
-  updateSplitChallenge(deltaSeconds);
-  // Conveyor motion is core game feedback; reduced motion only freezes ambient animation.
-  drawScene(elapsed, reducedMotion ? 0 : elapsed);
+  const ambientTime = timestamp / 1000;
+  drawScene(elapsed, reducedMotion ? 0 : ambientTime);
   requestAnimationFrame(animationFrame);
 }
 
