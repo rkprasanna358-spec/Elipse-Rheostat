@@ -52,6 +52,13 @@ const conveyorBelts = [
   },
 ];
 
+const SHADOW_ZONES = {
+  centerX: 0.5,
+  centerY: 0.775,
+  penumbra: { radiusX: 0.47, radiusY: 0.09, speedFactor: 0.7 },
+  umbra: { radiusX: 0.32, radiusY: 0.055, speedFactor: 0.35 },
+};
+
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let sceneWidth = 0;
 let sceneHeight = 0;
@@ -182,6 +189,7 @@ function setConveyorSpeed(beltId, requestedSpeed) {
   const snapped = minimum + Math.round((requestedSpeed - minimum) / step) * step;
   belt.speed = Math.max(minimum, Math.min(maximum, snapped));
   updateSpeedControl(belt);
+  updateConveyorCargo(0);
   drawScene(elapsed);
 }
 
@@ -307,6 +315,7 @@ function resizeCanvas() {
   sceneWidth = bounds.width;
   sceneHeight = bounds.height;
   context.setTransform(pixelWidth / sceneWidth, 0, 0, pixelHeight / sceneHeight, 0, 0);
+  updateConveyorCargo(0);
   drawScene(elapsed);
 }
 
@@ -334,17 +343,96 @@ function drawScene(time) {
 }
 
 function updateConveyorCargo(deltaSeconds) {
-  if (!sceneWidth || deltaSeconds <= 0) {
+  if (!sceneWidth || !sceneHeight) {
     return;
   }
 
   for (const belt of conveyorBelts) {
     const direction = belt.direction === "right" ? 1 : -1;
-    const distance = (belt.speed * deltaSeconds) / (sceneWidth * belt.width);
+    const beltHeight = getConveyorHeight(belt, sceneWidth);
 
     for (const cargo of belt.cargo) {
-      cargo.position = (cargo.position + direction * distance + 1) % 1;
+      const x = sceneWidth * (belt.x + cargo.position * belt.width);
+      const y = sceneHeight * belt.y + beltHeight * 0.28;
+      const influence = getShadowInfluence(x, y, sceneWidth, sceneHeight);
+      cargo.zone = influence.zone;
+      cargo.speedFactor = influence.speedFactor;
+
+      if (deltaSeconds > 0) {
+        const distance = (belt.speed * influence.speedFactor * deltaSeconds) / (sceneWidth * belt.width);
+        cargo.position = (cargo.position + direction * distance + 1) % 1;
+      }
+
+      const movedX = sceneWidth * (belt.x + cargo.position * belt.width);
+      const currentInfluence = getShadowInfluence(movedX, y, sceneWidth, sceneHeight);
+      cargo.zone = currentInfluence.zone;
+      cargo.speedFactor = currentInfluence.speedFactor;
     }
+    updateBeltEffectReadout(belt);
+  }
+}
+
+function getShadowInfluence(x, y, width, height) {
+  const centerX = width * SHADOW_ZONES.centerX;
+  const centerY = height * SHADOW_ZONES.centerY;
+  const umbra = SHADOW_ZONES.umbra;
+  const penumbra = SHADOW_ZONES.penumbra;
+  const umbraDistance = Math.hypot(
+    (x - centerX) / (width * umbra.radiusX),
+    (y - centerY) / (height * umbra.radiusY),
+  );
+
+  if (umbraDistance <= 1) {
+    return { zone: "umbra", speedFactor: umbra.speedFactor };
+  }
+
+  const penumbraDistance = Math.hypot(
+    (x - centerX) / (width * penumbra.radiusX),
+    (y - centerY) / (height * penumbra.radiusY),
+  );
+  if (penumbraDistance <= 1) {
+    return { zone: "penumbra", speedFactor: penumbra.speedFactor };
+  }
+
+  return { zone: "clear", speedFactor: 1 };
+}
+
+function updateBeltEffectReadout(belt) {
+  const readout = document.querySelector(`[data-zone-effect="${belt.id}"]`);
+  const indicator = document.querySelector(`[data-zone-indicator="${belt.id}"]`);
+  if (!readout || !indicator) {
+    throw new Error(`Shadow effect readout for conveyor ${belt.id} is missing.`);
+  }
+
+  const zones = [...new Set(belt.cargo.map((cargo) => cargo.zone))];
+  const effectiveSpeeds = belt.cargo.map((cargo) => Math.round(belt.speed * cargo.speedFactor));
+  const minimum = Math.min(...effectiveSpeeds);
+  const maximum = Math.max(...effectiveSpeeds);
+  let stateName = "clear";
+  let text = `CLEAR · ${minimum} PX/S`;
+
+  if (zones.includes("umbra") && zones.includes("penumbra")) {
+    stateName = "mixed";
+    text = `MIXED · ${minimum}–${maximum} PX/S`;
+  } else if (zones.includes("umbra")) {
+    stateName = zones.length > 1 ? "mixed" : "umbra";
+    text = zones.length > 1
+      ? `MIXED · ${minimum}–${maximum} PX/S`
+      : `UMBRA · ${minimum} PX/S`;
+  } else if (zones.includes("penumbra")) {
+    stateName = zones.length > 1 ? "mixed" : "penumbra";
+    text = zones.length > 1
+      ? `MIXED · ${minimum}–${maximum} PX/S`
+      : `PENUMBRA · ${minimum} PX/S`;
+  }
+
+  if (!belt.cargo.length) {
+    stateName = "clear";
+    text = "NO CARGO";
+  }
+  indicator.className = `zone-effect-indicator is-${stateName}`;
+  if (readout.textContent !== text) {
+    readout.textContent = text;
   }
 }
 
@@ -586,12 +674,15 @@ function drawObservatoryFloor(ctx, width, height) {
 }
 
 function drawSolarPenumbra(ctx, width, height, time) {
-  const centerX = width * 0.5;
+  const centerX = width * SHADOW_ZONES.centerX;
   const sourceY = height * 0.56;
   const horizon = height * 0.745;
-  const zoneY = height * 0.775;
+  const zoneY = height * SHADOW_ZONES.centerY;
   const sourceWidth = Math.min(width * 0.09, height * 0.09);
-  const zoneWidth = width * 0.29;
+  const zoneWidth = width * SHADOW_ZONES.penumbra.radiusX;
+  const zoneHeight = height * SHADOW_ZONES.penumbra.radiusY;
+  const umbraWidth = width * SHADOW_ZONES.umbra.radiusX;
+  const umbraHeight = height * SHADOW_ZONES.umbra.radiusY;
   const pulse = 0.88 + Math.sin(time * 0.55) * 0.06;
 
   ctx.save();
@@ -604,8 +695,8 @@ function drawSolarPenumbra(ctx, width, height, time) {
   ctx.clip();
 
   const penumbra = ctx.createLinearGradient(0, sourceY, 0, height);
-  penumbra.addColorStop(0, "rgba(231, 180, 107, 0.015)");
-  penumbra.addColorStop(0.58, `rgba(231, 180, 107, ${0.035 * pulse})`);
+  penumbra.addColorStop(0, "rgba(118, 228, 212, 0.015)");
+  penumbra.addColorStop(0.58, `rgba(118, 228, 212, ${0.035 * pulse})`);
   penumbra.addColorStop(1, `rgba(118, 228, 212, ${0.14 * pulse})`);
   ctx.beginPath();
   ctx.moveTo(centerX - sourceWidth, sourceY);
@@ -622,42 +713,46 @@ function drawSolarPenumbra(ctx, width, height, time) {
   ctx.beginPath();
   ctx.moveTo(centerX - sourceWidth * 0.38, sourceY);
   ctx.lineTo(centerX + sourceWidth * 0.38, sourceY);
-  ctx.lineTo(centerX + width * 0.135, height);
-  ctx.lineTo(centerX - width * 0.135, height);
+  ctx.lineTo(centerX + umbraWidth, height);
+  ctx.lineTo(centerX - umbraWidth, height);
   ctx.closePath();
   ctx.fillStyle = umbra;
   ctx.fill();
 
   const penumbraGlow = ctx.createRadialGradient(centerX, zoneY, 0, centerX, zoneY, zoneWidth);
-  penumbraGlow.addColorStop(0, "rgba(231, 180, 107, 0.12)");
+  penumbraGlow.addColorStop(0, "rgba(118, 228, 212, 0.14)");
   penumbraGlow.addColorStop(0.55, "rgba(118, 228, 212, 0.15)");
   penumbraGlow.addColorStop(1, "rgba(118, 228, 212, 0)");
   ctx.beginPath();
-  ctx.ellipse(centerX, zoneY, zoneWidth, height * 0.042, 0, 0, Math.PI * 2);
+  ctx.ellipse(centerX, zoneY, zoneWidth, zoneHeight, 0, 0, Math.PI * 2);
   ctx.fillStyle = penumbraGlow;
   ctx.fill();
   ctx.setLineDash([5, 6]);
-  ctx.strokeStyle = "rgba(140, 223, 208, 0.58)";
+  ctx.strokeStyle = "rgba(140, 223, 208, 0.74)";
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.setLineDash([]);
 
-  const umbraGlow = ctx.createRadialGradient(centerX, zoneY, 0, centerX, zoneY, width * 0.16);
-  umbraGlow.addColorStop(0, "rgba(5, 10, 17, 0.82)");
-  umbraGlow.addColorStop(0.78, "rgba(13, 27, 35, 0.46)");
-  umbraGlow.addColorStop(1, "rgba(118, 228, 212, 0)");
+  const umbraGlow = ctx.createRadialGradient(centerX, zoneY, 0, centerX, zoneY, umbraWidth);
+  umbraGlow.addColorStop(0, "rgba(30, 20, 46, 0.78)");
+  umbraGlow.addColorStop(0.78, "rgba(51, 37, 73, 0.55)");
+  umbraGlow.addColorStop(1, "rgba(187, 154, 232, 0)");
   ctx.beginPath();
-  ctx.ellipse(centerX, zoneY, width * 0.15, height * 0.025, 0, 0, Math.PI * 2);
+  ctx.ellipse(centerX, zoneY, umbraWidth, umbraHeight, 0, 0, Math.PI * 2);
   ctx.fillStyle = umbraGlow;
   ctx.fill();
+  ctx.setLineDash([3, 5]);
+  ctx.strokeStyle = "rgba(187, 154, 232, 0.72)";
+  ctx.stroke();
+  ctx.setLineDash([]);
 
   ctx.fillStyle = "rgba(172, 232, 220, 0.84)";
   ctx.font = "7px Consolas, monospace";
   ctx.textAlign = "left";
-  ctx.fillText("PENUMBRA", centerX - zoneWidth * 0.88, zoneY - 2);
-  ctx.fillStyle = "rgba(221, 193, 148, 0.9)";
+  ctx.fillText("PENUMBRA · 70%", centerX - zoneWidth * 0.92, zoneY - 2);
+  ctx.fillStyle = "rgba(226, 205, 255, 0.95)";
   ctx.textAlign = "center";
-  ctx.fillText("UMBRA", centerX, zoneY + 3);
+  ctx.fillText("UMBRA · 35%", centerX, zoneY + 3);
   ctx.restore();
 }
 
@@ -692,11 +787,16 @@ function drawLaneMarkings(ctx, width, height) {
   ctx.restore();
 }
 
+function getConveyorHeight(belt, sceneWidth) {
+  const width = sceneWidth * belt.width;
+  return Math.max(28, Math.min(42, width * 0.13));
+}
+
 function drawConveyor(ctx, belt, sceneWidth, sceneHeight, time) {
   const x = sceneWidth * belt.x;
   const y = sceneHeight * belt.y;
   const width = sceneWidth * belt.width;
-  const height = Math.max(28, Math.min(42, width * 0.13));
+  const height = getConveyorHeight(belt, sceneWidth);
   const radius = 4;
   const direction = belt.direction === "right" ? 1 : -1;
 
@@ -716,12 +816,26 @@ function drawConveyor(ctx, belt, sceneWidth, sceneHeight, time) {
   ctx.fillStyle = "rgba(5, 10, 14, 0.78)";
   ctx.fillRect(x, y + height - 5, width, 2);
 
+  for (let sampleX = x; sampleX < x + width; sampleX += 6) {
+    const influence = getShadowInfluence(sampleX, y + height * 0.28, sceneWidth, sceneHeight);
+    if (influence.zone === "umbra") {
+      ctx.fillStyle = "rgba(157, 121, 201, 0.3)";
+      ctx.fillRect(sampleX, y + 2, Math.min(6, x + width - sampleX), height - 4);
+    } else if (influence.zone === "penumbra") {
+      ctx.fillStyle = "rgba(91, 196, 184, 0.2)";
+      ctx.fillRect(sampleX, y + 2, Math.min(6, x + width - sampleX), height - 4);
+    }
+  }
+
   const spacing = 15;
-  const offset = (time * belt.speed * direction) % spacing;
   ctx.strokeStyle = "rgba(157, 181, 179, 0.52)";
   ctx.lineWidth = 2;
   for (let stripe = -spacing; stripe < width + spacing; stripe += spacing) {
-    const stripeX = x + stripe + offset;
+    const baseX = x + stripe;
+    const sampleX = Math.max(x, Math.min(x + width, baseX + spacing / 2));
+    const influence = getShadowInfluence(sampleX, y + height * 0.28, sceneWidth, sceneHeight);
+    const offset = (time * belt.speed * influence.speedFactor * direction) % spacing;
+    const stripeX = baseX + offset;
     ctx.beginPath();
     ctx.moveTo(stripeX, y + 10);
     ctx.lineTo(stripeX - 5, y + height - 9);
@@ -749,7 +863,7 @@ function drawConveyor(ctx, belt, sceneWidth, sceneHeight, time) {
 
   for (const cargo of belt.cargo) {
     const cargoX = x + cargo.position * width;
-    drawCargo(ctx, cargoX, y + height * 0.28, height, cargo.kind, cargo.color);
+    drawCargo(ctx, cargoX, y + height * 0.28, height, cargo.kind, cargo.color, cargo.zone);
   }
 
   ctx.fillStyle = "#91a4a7";
@@ -761,7 +875,7 @@ function drawConveyor(ctx, belt, sceneWidth, sceneHeight, time) {
   ctx.fillText(`${belt.speed} px/s ${arrow}`, x + width - 3, y - 6);
 }
 
-function drawCargo(ctx, x, y, beltHeight, kind, color) {
+function drawCargo(ctx, x, y, beltHeight, kind, color, zone) {
   const itemWidth = Math.max(12, Math.min(18, beltHeight * 0.48));
   const itemHeight = Math.max(10, Math.min(15, beltHeight * 0.42));
   const baseY = y + itemHeight * 0.62;
@@ -771,7 +885,8 @@ function drawCargo(ctx, x, y, beltHeight, kind, color) {
   ctx.ellipse(x, baseY + 2, itemWidth * 0.62, 2.5, 0, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
   ctx.fill();
-  ctx.shadowColor = color;
+  const zoneColor = zone === "umbra" ? "#bb9ae8" : zone === "penumbra" ? "#76e4d4" : color;
+  ctx.shadowColor = zoneColor;
   ctx.shadowBlur = 7;
 
   if (kind === "crystal") {
@@ -813,6 +928,14 @@ function drawCargo(ctx, x, y, beltHeight, kind, color) {
       ctx.lineTo(x - itemWidth * 0.32, y + itemHeight * 0.34);
       ctx.stroke();
     }
+  }
+  if (zone !== "clear") {
+    ctx.beginPath();
+    ctx.arc(x + itemWidth * 0.5, y - itemHeight * 0.25, 2, 0, Math.PI * 2);
+    ctx.fillStyle = zoneColor;
+    ctx.shadowColor = zoneColor;
+    ctx.shadowBlur = 6;
+    ctx.fill();
   }
   ctx.restore();
 }
