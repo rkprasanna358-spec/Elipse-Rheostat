@@ -552,6 +552,7 @@ function setGameStatus(status, messageOverride = "") {
   const pauseButton = document.getElementById("pause-game-button");
   const resumeButton = document.getElementById("resume-game-button");
   const restartButton = document.getElementById("restart-game-button");
+  const operationLabel = document.getElementById("scene-operation-label");
   const overlayResume = overlay?.querySelector("[data-action='resume-game']");
   const overlayRestart = overlay?.querySelector("[data-action='restart-game']");
   const overlayMenu = overlay?.querySelector("[data-action='back-home']");
@@ -564,6 +565,7 @@ function setGameStatus(status, messageOverride = "") {
     !pauseButton ||
     !resumeButton ||
     !restartButton ||
+    !operationLabel ||
     !overlayResume ||
     !overlayRestart ||
     !overlayMenu
@@ -572,6 +574,13 @@ function setGameStatus(status, messageOverride = "") {
   }
 
   state.gameStatus = status;
+  operationLabel.textContent = {
+    menu: "OBSERVATION STANDBY",
+    playing: "OBSERVATION IN PROGRESS",
+    paused: "OBSERVATION PAUSED",
+    won: "OBSERVATION COMPLETE",
+    lost: "SIGNAL LOST",
+  }[status];
   const overlayVisible = status === "paused" || status === "won" || status === "lost";
   overlay.hidden = !overlayVisible;
   dialog.dataset.status = status;

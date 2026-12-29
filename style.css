@@ -339,12 +339,14 @@ body::before {
 
 .menu-orbit-one {
   transform: translate(-50%, -50%) rotate(-32deg) scaleY(0.5);
+  animation: orbit-drift-one 72s linear infinite;
 }
 
 .menu-orbit-two {
   width: min(58%, 280px);
   border-color: rgb(231 180 107 / 38%);
   transform: translate(-50%, -50%) rotate(54deg) scaleY(0.61);
+  animation: orbit-drift-two 96s linear infinite;
 }
 
 .menu-orbit-three {
@@ -363,6 +365,7 @@ body::before {
   background: radial-gradient(circle, rgb(233 174 104 / 35%), rgb(74 162 157 / 16%) 42%, transparent 72%);
   filter: blur(7px);
   transform: translate(-50%, -50%);
+  animation: eclipse-breathe 5s ease-in-out infinite alternate;
 }
 
 .menu-moon {
@@ -837,6 +840,10 @@ button:focus-visible {
   border-radius: 50%;
   background: var(--cyan);
   box-shadow: 0 0 11px rgb(118 228 212 / 65%);
+}
+
+.live-indicator {
+  animation: signal-pulse 2.4s ease-in-out infinite;
 }
 
 .topbar-divider {
@@ -1697,6 +1704,7 @@ button:focus-visible {
   border-color: rgb(255 104 111 / 50%);
   background: rgb(255 104 111 / 12%);
   color: #ff858a;
+  animation: collision-pulse 900ms ease-in-out infinite alternate;
 }
 
 .zone-legend {
@@ -2924,6 +2932,15 @@ button:focus-visible {
     margin-left: 20px;
   }
 
+  .speed-step-button {
+    width: 40px;
+    height: 40px;
+  }
+
+  .game-control-button {
+    min-height: 40px;
+  }
+
   .panel-footnote {
     margin-top: 14px;
   }
@@ -3117,8 +3134,15 @@ button:focus-visible {
   }
 
   .topbar {
+    flex-wrap: wrap;
     min-height: 50px;
+    gap: 10px;
     padding-bottom: 14px;
+  }
+
+  .topbar-meta {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .brand-mark {
@@ -3146,7 +3170,7 @@ button:focus-visible {
   }
 
   .game-sound {
-    min-height: 29px;
+    min-height: 44px;
     gap: 4px;
     padding: 0 6px;
     font-size: 0.5rem;
@@ -3157,8 +3181,8 @@ button:focus-visible {
   }
 
   .game-control-button {
-    width: 29px;
-    min-height: 29px;
+    width: 44px;
+    min-height: 44px;
     padding: 0;
   }
 
@@ -3167,8 +3191,8 @@ button:focus-visible {
   }
 
   .return-menu-button {
-    min-height: 29px;
-    padding: 0 7px;
+    min-height: 44px;
+    padding: 0 10px;
     font-size: 0.56rem;
   }
 
@@ -3273,11 +3297,17 @@ button:focus-visible {
   }
 
   .control-module {
-    width: calc(50% - 8px);
+    display: block;
+    width: 100%;
   }
 
   .control-module + .control-module {
-    margin-left: 12px;
+    margin: 14px 0 0;
+  }
+
+  .speed-step-button {
+    width: 44px;
+    height: 44px;
   }
 
   .dial {
@@ -3333,6 +3363,49 @@ button:focus-visible {
     flex-direction: column;
     gap: 8px;
     font-size: 0.47rem;
+  }
+}
+
+@keyframes orbit-drift-one {
+  from {
+    transform: translate(-50%, -50%) rotate(-32deg) scaleY(0.5);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(328deg) scaleY(0.5);
+  }
+}
+
+@keyframes orbit-drift-two {
+  from {
+    transform: translate(-50%, -50%) rotate(54deg) scaleY(0.61);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(414deg) scaleY(0.61);
+  }
+}
+
+@keyframes eclipse-breathe {
+  from {
+    opacity: 0.72;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.04);
+  }
+}
+
+@keyframes signal-pulse {
+  50% {
+    opacity: 0.58;
+    box-shadow: 0 0 4px rgb(118 228 212 / 38%);
+  }
+}
+
+@keyframes collision-pulse {
+  to {
+    border-color: rgb(255 104 111 / 88%);
+    box-shadow: 0 0 12px rgb(255 104 111 / 18%);
   }
 }
 
