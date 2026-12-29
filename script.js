@@ -39,8 +39,10 @@ const conveyorBelts = [
     collisionOccurred: false,
     contactActive: false,
     collisionIncidentCount: 0,
+    collisionFlashSeconds: 0,
     warningEpisodeActive: false,
     warningHadContact: false,
+    warningSoundPlayed: false,
     lastWarningCollisionCount: 0,
     cargo: [
       { position: 0.43, kind: "canister", color: "#76e4d4" },
@@ -60,8 +62,10 @@ const conveyorBelts = [
     collisionOccurred: false,
     contactActive: false,
     collisionIncidentCount: 0,
+    collisionFlashSeconds: 0,
     warningEpisodeActive: false,
     warningHadContact: false,
+    warningSoundPlayed: false,
     lastWarningCollisionCount: 0,
     cargo: [
       { position: 0.29, kind: "crate", color: "#91b6d2" },
@@ -81,8 +85,10 @@ const conveyorBelts = [
     collisionOccurred: false,
     contactActive: false,
     collisionIncidentCount: 0,
+    collisionFlashSeconds: 0,
     warningEpisodeActive: false,
     warningHadContact: false,
+    warningSoundPlayed: false,
     lastWarningCollisionCount: 0,
     cargo: [
       { position: 0.22, kind: "crystal", color: "#e7b46b" },
@@ -252,6 +258,14 @@ const tutorialSteps = [
   },
 ];
 let audioContext;
+let masterGain;
+let musicGain;
+let effectsGain;
+let movementGain;
+let movementGainTarget = 0;
+let musicTimer = null;
+let musicNoteIndex = 0;
+const MUSIC_NOTES = [196, 246.94, 293.66, 246.94, 164.81, 220];
 
 function getActiveBelts() {
   return conveyorBelts.filter((belt) => state.activeBeltIds.includes(belt.id));
@@ -408,38 +422,197 @@ function updateSoundButtons() {
     button.setAttribute("aria-pressed", String(state.soundEnabled));
     button.disabled = !AudioContextConstructor;
     const label = button.querySelector("[data-sound-label]");
+    const icon = button.querySelector(".sound-icon");
+    const soundLabel = AudioContextConstructor
+      ? state.soundEnabled ? "Mute" : "Unmute"
+      : "Sound unavailable";
     if (label) {
-      label.textContent = AudioContextConstructor
-        ? `Sound ${state.soundEnabled ? "on" : "off"}`
-        : "Sound unavailable";
+      label.textContent = soundLabel;
     }
+    if (icon) {
+      icon.textContent = state.soundEnabled ? "♫" : "×";
+    }
+    button.setAttribute(
+      "aria-label",
+      AudioContextConstructor
+        ? `${state.soundEnabled ? "Mute" : "Unmute"} game sounds`
+        : "Sound unavailable",
+    );
   }
+  updateSoundMix();
+  updateConveyorAudio();
 }
 
-function playInterfaceTone() {
-  if (!state.soundEnabled || !AudioContextConstructor) {
-    return;
+function ensureAudioEngine() {
+  if (!AudioContextConstructor) {
+    return false;
   }
 
   if (!audioContext) {
     audioContext = new AudioContextConstructor();
+    masterGain = audioContext.createGain();
+    masterGain.gain.value = 0;
+    masterGain.connect(audioContext.destination);
+
+    musicGain = audioContext.createGain();
+    musicGain.gain.value = 0.38;
+    musicGain.connect(masterGain);
+    effectsGain = audioContext.createGain();
+    effectsGain.gain.value = 0.82;
+    effectsGain.connect(masterGain);
+    for (const [frequency, volume] of [[55, 0.035], [82.41, 0.018]]) {
+      const oscillator = audioContext.createOscillator();
+      const voiceGain = audioContext.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      voiceGain.gain.value = volume;
+      oscillator.connect(voiceGain);
+      voiceGain.connect(musicGain);
+      oscillator.start();
+    }
+
+    movementGain = audioContext.createGain();
+    movementGain.gain.value = 0;
+    const noiseFilter = audioContext.createBiquadFilter();
+    noiseFilter.type = "lowpass";
+    noiseFilter.frequency.value = 520;
+    const noiseBuffer = audioContext.createBuffer(
+      1,
+      audioContext.sampleRate * 2,
+      audioContext.sampleRate,
+    );
+    const noiseData = noiseBuffer.getChannelData(0);
+    for (let index = 0; index < noiseData.length; index += 1) {
+      noiseData[index] = Math.random() * 2 - 1;
+    }
+    const movementNoise = audioContext.createBufferSource();
+    movementNoise.buffer = noiseBuffer;
+    movementNoise.loop = true;
+    movementNoise.connect(noiseFilter);
+    noiseFilter.connect(movementGain);
+    movementGain.connect(masterGain);
+    movementNoise.start();
   }
+
   if (audioContext.state === "suspended") {
-    audioContext.resume();
+    audioContext.resume().catch((error) => {
+      console.error("Could not resume observatory audio.", error);
+    });
+  }
+
+  updateSoundMix();
+  updateConveyorAudio();
+  startAmbientMusic();
+  return true;
+}
+
+function updateSoundMix() {
+  if (!audioContext || !masterGain) {
+    return;
   }
 
   const now = audioContext.currentTime;
+  masterGain.gain.cancelScheduledValues(now);
+  masterGain.gain.setTargetAtTime(state.soundEnabled ? 0.68 : 0, now, 0.07);
+}
+
+function updateConveyorAudio() {
+  if (!audioContext || !movementGain) {
+    return;
+  }
+
+  const totalSpeed = gameScreen.hidden
+    ? 0
+    : getActiveBelts().reduce((sum, belt) => sum + belt.speed, 0);
+  const targetGain = state.soundEnabled
+    ? Math.min(0.022, totalSpeed * 0.00012)
+    : 0;
+  if (Math.abs(targetGain - movementGainTarget) < 0.00005) {
+    return;
+  }
+  movementGainTarget = targetGain;
+  const now = audioContext.currentTime;
+  movementGain.gain.cancelScheduledValues(now);
+  movementGain.gain.setTargetAtTime(targetGain, now, 0.18);
+}
+
+function playTone(
+  frequency,
+  duration,
+  volume,
+  waveform = "sine",
+  delay = 0,
+  endFrequency = frequency,
+  bus = "effects",
+) {
+  const startTime = audioContext.currentTime + delay;
   const oscillator = audioContext.createOscillator();
-  const volume = audioContext.createGain();
-  oscillator.type = "sine";
-  oscillator.frequency.setValueAtTime(620, now);
-  volume.gain.setValueAtTime(0.0001, now);
-  volume.gain.exponentialRampToValueAtTime(0.035, now + 0.015);
-  volume.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
-  oscillator.connect(volume);
-  volume.connect(audioContext.destination);
-  oscillator.start(now);
-  oscillator.stop(now + 0.13);
+  const envelope = audioContext.createGain();
+  oscillator.type = waveform;
+  oscillator.frequency.setValueAtTime(frequency, startTime);
+  if (endFrequency !== frequency) {
+    oscillator.frequency.exponentialRampToValueAtTime(endFrequency, startTime + duration);
+  }
+
+  const attackTime = Math.min(0.035, duration * 0.25);
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(volume, startTime + attackTime);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  oscillator.connect(envelope);
+  envelope.connect(bus === "music" ? musicGain : effectsGain);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + duration + 0.02);
+}
+
+function playAmbientNote() {
+  if (!state.soundEnabled || !audioContext) {
+    return;
+  }
+
+  const frequency = MUSIC_NOTES[musicNoteIndex % MUSIC_NOTES.length];
+  playTone(frequency, 2.2, 0.035, "sine", 0, frequency, "music");
+  musicNoteIndex += 1;
+}
+
+function startAmbientMusic() {
+  if (musicTimer !== null) {
+    return;
+  }
+  playAmbientNote();
+  musicTimer = window.setInterval(playAmbientNote, 3200);
+}
+
+function playSound(soundName) {
+  if (!state.soundEnabled || !ensureAudioEngine()) {
+    return;
+  }
+
+  switch (soundName) {
+    case "button":
+      playTone(620, 0.11, 0.035);
+      break;
+    case "warning":
+      playTone(880, 0.16, 0.05, "triangle");
+      playTone(690, 0.19, 0.05, "triangle", 0.19);
+      break;
+    case "collision":
+      playTone(210, 0.34, 0.11, "sawtooth", 0, 72);
+      break;
+    case "tide":
+      playTone(310, 0.95, 0.035, "sine", 0, 185);
+      break;
+    case "complete":
+      [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
+        playTone(frequency, 0.62, 0.055, "sine", index * 0.14);
+      });
+      break;
+    case "failure":
+      playTone(392, 0.28, 0.045, "triangle");
+      playTone(246.94, 0.45, 0.045, "triangle", 0.24);
+      break;
+    default:
+      return;
+  }
 }
 
 function updateSpeedControl(belt) {
@@ -561,6 +734,7 @@ function setConveyorSpeed(beltId, requestedSpeed) {
   updateSplitChallengeHud();
   awardTargetAlignment(belt);
   updateGameHud();
+  updateConveyorAudio();
 }
 
 function awardTargetAlignment(belt) {
@@ -696,8 +870,10 @@ function configureLevel(level) {
     belt.collisionOccurred = false;
     belt.contactActive = false;
     belt.collisionIncidentCount = 0;
+    belt.collisionFlashSeconds = 0;
     belt.warningEpisodeActive = false;
     belt.warningHadContact = false;
+    belt.warningSoundPlayed = false;
     belt.lastWarningCollisionCount = 0;
     const cargoCount = level.cargoCounts?.[belt.id] ?? startingCargo.length;
     if (cargoCount < 1 || cargoCount > startingCargo.length) {
@@ -761,6 +937,9 @@ function updateTutorialObjective(deltaSeconds) {
     }
   }
 
+  if (tutorialObjective.status !== "active") {
+    playSound(tutorialObjective.status === "success" ? "complete" : "failure");
+  }
   updateTutorialObjectiveHud();
 }
 
@@ -858,6 +1037,9 @@ function updateSplitChallenge(deltaSeconds) {
     }
   }
 
+  if (splitChallenge.status !== "active") {
+    playSound(splitChallenge.status === "success" ? "complete" : "failure");
+  }
   updateSplitChallengeHud();
 }
 
@@ -969,11 +1151,13 @@ function setTidePhase(phase) {
   tide.phase = phase;
   tide.transitionElapsedSeconds = 0;
   tide.directionsReversed = false;
+  playSound("tide");
   if (splitChallenge.status === "active") {
     splitChallenge.tideReversals += 1;
     updateSplitChallengeHud();
   }
   updateTideHud();
+  updateConveyorAudio();
 }
 
 function updateTideTransition(deltaSeconds) {
@@ -1039,7 +1223,7 @@ function selectLevel(index) {
     button.setAttribute("aria-pressed", String(selected));
   }
   document.getElementById("selected-level-name").textContent = levels[index].name;
-  playInterfaceTone();
+  playSound("button");
 }
 
 function startGame() {
@@ -1076,8 +1260,9 @@ function startGame() {
   }
   scoreState.active = true;
   updateGameHud();
+  updateConveyorAudio();
   document.getElementById("return-menu-button").focus();
-  playInterfaceTone();
+  playSound("button");
 }
 
 function returnToMenu() {
@@ -1097,7 +1282,8 @@ function returnToMenu() {
   gameScreen.hidden = true;
   menu.hidden = false;
   showMenuView(document.getElementById("menu-home"));
-  playInterfaceTone();
+  updateConveyorAudio();
+  playSound("button");
 }
 
 document.addEventListener("click", (event) => {
@@ -1122,7 +1308,7 @@ document.addEventListener("click", (event) => {
     } else {
       changeTutorialStep(button.dataset.tutorialAction === "next" ? 1 : -1);
     }
-    playInterfaceTone();
+    playSound("button");
     return;
   }
 
@@ -1137,7 +1323,7 @@ document.addEventListener("click", (event) => {
       throw new RangeError(`Unknown conveyor: ${button.dataset.speedAdjust}`);
     }
     setConveyorSpeed(belt.id, belt.speed + Number(button.dataset.delta));
-    playInterfaceTone();
+    playSound("button");
     return;
   }
 
@@ -1145,18 +1331,18 @@ document.addEventListener("click", (event) => {
     case "toggle-sound":
       state.soundEnabled = !state.soundEnabled;
       updateSoundButtons();
-      playInterfaceTone();
+      playSound("button");
       break;
     case "play":
       startGame();
       break;
     case "show-levels":
       showMenuView(document.getElementById("menu-levels"));
-      playInterfaceTone();
+      playSound("button");
       break;
     case "show-instructions":
       showMenuView(document.getElementById("menu-instructions"));
-      playInterfaceTone();
+      playSound("button");
       break;
     case "launch-level":
       startGame();
@@ -1166,7 +1352,7 @@ document.addEventListener("click", (event) => {
         returnToMenu();
       } else {
         showMenuView(document.getElementById("menu-home"));
-        playInterfaceTone();
+        playSound("button");
       }
       break;
   }
@@ -1285,7 +1471,7 @@ function drawScene(time, ambientTime = time) {
     drawSplitRoutes(context, sceneWidth, sceneHeight);
   }
   for (const belt of getActiveBelts()) {
-    drawConveyor(context, belt, sceneWidth, sceneHeight, time);
+    drawConveyor(context, belt, sceneWidth, sceneHeight, time, ambientTime);
   }
   if (levels[state.selectedLevel].splitLayout) {
     drawControlStation(context, sceneWidth * 0.035, sceneHeight * 0.58, sceneWidth * 0.15, sceneHeight * 0.13, "FEED A", "#76e4d4");
@@ -1305,6 +1491,7 @@ function updateConveyorCargo(deltaSeconds) {
   }
 
   for (const belt of getActiveBelts()) {
+    belt.collisionFlashSeconds = Math.max(0, belt.collisionFlashSeconds - deltaSeconds);
     const direction = belt.direction === "right" ? 1 : -1;
     const beltWidth = sceneWidth * belt.width;
     const beltHeight = getConveyorHeight(belt, sceneWidth);
@@ -1515,8 +1702,10 @@ function calculateCollisionBraking(belt, beltWidth, beltHeight) {
 
   if (contactDetected && !belt.contactActive) {
     belt.collisionIncidentCount += 1;
+    belt.collisionFlashSeconds = 0.72;
     if (scoreState.active) {
       scoreState.collisionCount += 1;
+      playSound("collision");
       updateGameHud();
     }
   }
@@ -1614,6 +1803,11 @@ function updateCollisionWarning(belt) {
       belt.warningEpisodeActive = true;
       belt.warningHadContact =
         belt.collisionIncidentCount > belt.lastWarningCollisionCount;
+      belt.warningSoundPlayed = false;
+    }
+    if (scoreState.active && !belt.warningSoundPlayed) {
+      playSound("warning");
+      belt.warningSoundPlayed = true;
     }
     if (belt.collisionIncidentCount > belt.lastWarningCollisionCount) {
       belt.warningHadContact = true;
@@ -1624,6 +1818,7 @@ function updateCollisionWarning(belt) {
     }
     belt.warningEpisodeActive = false;
     belt.warningHadContact = false;
+    belt.warningSoundPlayed = false;
     belt.lastWarningCollisionCount = belt.collisionIncidentCount;
   }
 
@@ -2085,7 +2280,7 @@ function getConveyorHeight(belt, sceneWidth) {
   return Math.max(28, Math.min(42, width * 0.13));
 }
 
-function drawConveyor(ctx, belt, sceneWidth, sceneHeight, time) {
+function drawConveyor(ctx, belt, sceneWidth, sceneHeight, time, ambientTime = time) {
   const x = sceneWidth * belt.x;
   const y = sceneHeight * belt.y;
   const width = sceneWidth * belt.width;
@@ -2148,6 +2343,21 @@ function drawConveyor(ctx, belt, sceneWidth, sceneHeight, time) {
   roundedRect(ctx, x, y, width, height, radius);
   ctx.stroke();
 
+  const collisionGlow = belt.contactActive
+    ? 1
+    : belt.collisionFlashSeconds / 0.72;
+  if (collisionGlow > 0) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, collisionGlow);
+    ctx.shadowColor = "#ff6878";
+    ctx.shadowBlur = 14 * collisionGlow;
+    ctx.strokeStyle = "#ff8792";
+    ctx.lineWidth = 2 + collisionGlow;
+    roundedRect(ctx, x, y, width, height, radius);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   for (const rollerX of [x + 2, x + width - 2]) {
     ctx.beginPath();
     ctx.arc(rollerX, y + height / 2, height * 0.29, 0, Math.PI * 2);
@@ -2163,7 +2373,16 @@ function drawConveyor(ctx, belt, sceneWidth, sceneHeight, time) {
 
   for (const cargo of belt.cargo) {
     const cargoX = x + cargo.position * width;
-    drawCargo(ctx, cargoX, y + height * 0.28, height, cargo.kind, cargo.color, cargo.zone);
+    drawCargo(
+      ctx,
+      cargoX,
+      y + height * 0.28,
+      height,
+      cargo.kind,
+      cargo.color,
+      cargo.zone,
+      ambientTime,
+    );
   }
 
   ctx.fillStyle = "#91a4a7";
@@ -2175,12 +2394,13 @@ function drawConveyor(ctx, belt, sceneWidth, sceneHeight, time) {
   ctx.fillText(`${belt.speed} px/s ${arrow}`, x + width - 3, y - 6);
 }
 
-function drawCargo(ctx, x, y, beltHeight, kind, color, zone) {
+function drawCargo(ctx, x, y, beltHeight, kind, color, zone, time = 0) {
   const itemWidth = Math.max(12, Math.min(18, beltHeight * 0.48));
   const itemHeight = Math.max(10, Math.min(15, beltHeight * 0.42));
   const baseY = y + itemHeight * 0.62;
 
   ctx.save();
+  ctx.translate(0, Math.sin(time * 2.1 + x * 0.017) * 1.1);
   ctx.beginPath();
   ctx.ellipse(x, baseY + 2, itemWidth * 0.62, 2.5, 0, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(0, 0, 0, 0.55)";

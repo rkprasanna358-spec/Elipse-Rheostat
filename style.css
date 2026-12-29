@@ -132,6 +132,7 @@ body::before {
 .sound-icon {
   font-family: "Segoe UI Symbol", sans-serif;
   font-size: 0.85rem;
+  transition: color 180ms ease, transform 180ms ease;
 }
 
 .menu-content {
@@ -1293,12 +1294,22 @@ button:focus-visible {
 .control-module {
   padding: 20px 0 17px;
   border-bottom: 1px solid rgb(143 160 178 / 11%);
+  transition:
+    transform 260ms ease,
+    border-color 260ms ease,
+    background 260ms ease,
+    box-shadow 260ms ease;
 }
 
 .control-module.is-selected {
   border-bottom-color: rgb(118 228 212 / 38%);
   background: linear-gradient(90deg, rgb(118 228 212 / 7%), transparent 88%);
   box-shadow: inset 2px 0 var(--cyan);
+  transform: translateX(2px);
+}
+
+.control-module.is-selected .speed-value {
+  text-shadow: 0 0 14px rgb(118 228 212 / 24%);
 }
 
 .control-module[data-speed-control="B"].is-selected {
@@ -1307,12 +1318,19 @@ button:focus-visible {
   box-shadow: inset 2px 0 var(--amber);
 }
 
+.control-module[data-speed-control="B"].is-selected .speed-value {
+  text-shadow: 0 0 14px rgb(231 180 107 / 26%);
+}
+
 .control-module[data-speed-control="C"].is-selected {
   border-bottom-color: rgb(197 155 239 / 42%);
   background: linear-gradient(90deg, rgb(197 155 239 / 8%), transparent 88%);
   box-shadow: inset 2px 0 #c59bef;
 }
 
+.control-module[data-speed-control="C"].is-selected .speed-value {
+  text-shadow: 0 0 14px rgb(197 155 239 / 28%);
+}
 .control-module:focus-visible {
   border-radius: 3px;
   outline: 1px solid rgb(118 228 212 / 60%);
@@ -1345,6 +1363,7 @@ button:focus-visible {
   font-size: 1.65rem;
   letter-spacing: -0.07em;
   line-height: 1;
+  transition: color 220ms ease, text-shadow 220ms ease;
 }
 
 .speed-unit {
@@ -1368,7 +1387,7 @@ button:focus-visible {
   border-radius: inherit;
   background: linear-gradient(90deg, #388f8a, var(--cyan));
   box-shadow: 0 0 9px rgb(118 228 212 / 38%);
-  transition: width 120ms ease;
+  transition: width 300ms cubic-bezier(0.2, 0.75, 0.25, 1);
 }
 
 .speed-meter-warm > span {
@@ -1461,6 +1480,7 @@ button:focus-visible {
   border-radius: 50%;
   background: var(--cyan);
   box-shadow: 0 0 0 1px var(--cyan), 0 0 8px rgb(118 228 212 / 42%);
+  transition: box-shadow 180ms ease, transform 180ms ease;
 }
 
 .speed-slider-warm::-webkit-slider-thumb {
@@ -1480,6 +1500,7 @@ button:focus-visible {
   border-radius: 50%;
   background: var(--cyan);
   box-shadow: 0 0 0 1px var(--cyan), 0 0 8px rgb(118 228 212 / 42%);
+  transition: box-shadow 180ms ease, transform 180ms ease;
 }
 
 .speed-slider-warm::-moz-range-thumb {
