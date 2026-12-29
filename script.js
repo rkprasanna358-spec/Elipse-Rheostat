@@ -30,6 +30,171 @@ let sceneWidth = 0;
 let sceneHeight = 0;
 let elapsed = 0;
 
+const menu = document.getElementById("main-menu");
+const gameScreen = document.getElementById("game-screen");
+const menuViews = [
+  document.getElementById("menu-home"),
+  document.getElementById("menu-levels"),
+  document.getElementById("menu-instructions"),
+];
+const soundButtons = document.querySelectorAll("[data-action='toggle-sound']");
+const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+const levels = [
+  {
+    name: "First Light",
+    label: "FIRST LIGHT",
+    title: "The quiet side of the eclipse",
+    context: "Outer observatory · night shift",
+  },
+  {
+    name: "Umbra Crossing",
+    label: "UMBRA CROSSING",
+    title: "The umbra crossing",
+    context: "Transfer bay · rail A",
+  },
+  {
+    name: "Deep Orbit",
+    label: "DEEP ORBIT",
+    title: "Signals from deep orbit",
+    context: "Rheostat core · sector 09",
+  },
+];
+const state = {
+  selectedLevel: 0,
+  soundEnabled: true,
+};
+let audioContext;
+
+function showMenuView(activeView) {
+  for (const view of menuViews) {
+    view.hidden = view !== activeView;
+  }
+  const firstButton = activeView.querySelector("button");
+  if (firstButton) {
+    firstButton.focus();
+  }
+}
+
+function updateSoundButtons() {
+  for (const button of soundButtons) {
+    button.setAttribute("aria-pressed", String(state.soundEnabled));
+    button.disabled = !AudioContextConstructor;
+    const label = button.querySelector("[data-sound-label]");
+    if (label) {
+      label.textContent = AudioContextConstructor
+        ? `Sound ${state.soundEnabled ? "on" : "off"}`
+        : "Sound unavailable";
+    }
+  }
+}
+
+function playInterfaceTone() {
+  if (!state.soundEnabled || !AudioContextConstructor) {
+    return;
+  }
+
+  if (!audioContext) {
+    audioContext = new AudioContextConstructor();
+  }
+  if (audioContext.state === "suspended") {
+    audioContext.resume();
+  }
+
+  const now = audioContext.currentTime;
+  const oscillator = audioContext.createOscillator();
+  const volume = audioContext.createGain();
+  oscillator.type = "sine";
+  oscillator.frequency.setValueAtTime(620, now);
+  volume.gain.setValueAtTime(0.0001, now);
+  volume.gain.exponentialRampToValueAtTime(0.035, now + 0.015);
+  volume.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+  oscillator.connect(volume);
+  volume.connect(audioContext.destination);
+  oscillator.start(now);
+  oscillator.stop(now + 0.13);
+}
+
+function selectLevel(index) {
+  if (!Number.isInteger(index) || !levels[index]) {
+    return;
+  }
+
+  state.selectedLevel = index;
+  for (const button of document.querySelectorAll("[data-level]")) {
+    const selected = Number(button.dataset.level) === index;
+    button.classList.toggle("is-selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  }
+  document.getElementById("selected-level-name").textContent = levels[index].name;
+  playInterfaceTone();
+}
+
+function startGame() {
+  const level = levels[state.selectedLevel];
+  document.getElementById("mission-title").textContent = level.title;
+  document.getElementById("mission-context").textContent = level.context;
+  document.getElementById("active-level-label").textContent = level.label;
+  menu.hidden = true;
+  gameScreen.hidden = false;
+  document.getElementById("return-menu-button").focus();
+  playInterfaceTone();
+}
+
+function returnToMenu() {
+  gameScreen.hidden = true;
+  menu.hidden = false;
+  showMenuView(document.getElementById("menu-home"));
+  playInterfaceTone();
+}
+
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element)) {
+    return;
+  }
+
+  const button = event.target.closest("button");
+  if (!button || button.disabled) {
+    return;
+  }
+
+  if (button.hasAttribute("data-level")) {
+    selectLevel(Number(button.dataset.level));
+    return;
+  }
+
+  switch (button.dataset.action) {
+    case "toggle-sound":
+      state.soundEnabled = !state.soundEnabled;
+      updateSoundButtons();
+      playInterfaceTone();
+      break;
+    case "play":
+      startGame();
+      break;
+    case "show-levels":
+      showMenuView(document.getElementById("menu-levels"));
+      playInterfaceTone();
+      break;
+    case "show-instructions":
+      showMenuView(document.getElementById("menu-instructions"));
+      playInterfaceTone();
+      break;
+    case "launch-level":
+      startGame();
+      break;
+    case "back-home":
+      if (!gameScreen.hidden) {
+        returnToMenu();
+      } else {
+        showMenuView(document.getElementById("menu-home"));
+        playInterfaceTone();
+      }
+      break;
+  }
+});
+
+updateSoundButtons();
+
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
 

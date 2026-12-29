@@ -14,6 +14,138 @@
   </head>
   <body>
     <main class="game-shell">
+      <section class="main-menu" id="main-menu" aria-label="Main menu">
+        <header class="menu-topbar">
+          <div class="brand" aria-label="Elipse Rheostat">
+            <span class="brand-mark" aria-hidden="true">
+              <span class="brand-orbit"></span>
+              <span class="brand-core"></span>
+            </span>
+            <span class="brand-copy">
+              <span class="brand-name">ELIPSE <span>RHEOSTAT</span></span>
+              <span class="brand-subtitle">A celestial instrument</span>
+            </span>
+          </div>
+          <button class="sound-toggle menu-sound" type="button" data-action="toggle-sound" aria-pressed="true">
+            <span class="sound-icon" aria-hidden="true">♫</span>
+            <span data-sound-label>Sound on</span>
+          </button>
+        </header>
+
+        <div class="menu-content">
+          <section class="menu-view menu-home" id="menu-home" aria-labelledby="menu-title">
+            <div class="menu-copy">
+              <p class="menu-kicker"><span></span> An observatory in deep orbit</p>
+              <h1 class="menu-title" id="menu-title">ELIPSE<br /><span>RHEOSTAT</span></h1>
+              <p class="menu-description">
+                Tune the quiet between the stars. A strange eclipse is crossing the observatory dome.
+              </p>
+              <div class="menu-actions">
+                <button class="menu-button menu-button-primary" type="button" data-action="play">
+                  <span>Play game</span><span class="button-arrow" aria-hidden="true">↗</span>
+                </button>
+                <button class="menu-button" type="button" data-action="show-levels">
+                  <span>Level selection</span><span class="button-arrow" aria-hidden="true">→</span>
+                </button>
+                <button class="menu-button menu-button-quiet" type="button" data-action="show-instructions">
+                  <span>Instructions</span><span class="button-arrow" aria-hidden="true">→</span>
+                </button>
+              </div>
+              <div class="menu-build-note"><span>FIELD LOG 07</span><i></i><span>OBSERVATORY PREVIEW</span></div>
+            </div>
+
+            <div class="menu-art" role="img" aria-label="An eclipsed moon encircled by orbital paths">
+              <div class="menu-art-stars" aria-hidden="true"></div>
+              <div class="menu-art-dome" aria-hidden="true"></div>
+              <div class="menu-orbit menu-orbit-one" aria-hidden="true"></div>
+              <div class="menu-orbit menu-orbit-two" aria-hidden="true"></div>
+              <div class="menu-orbit menu-orbit-three" aria-hidden="true"></div>
+              <div class="menu-moon-glow" aria-hidden="true"></div>
+              <div class="menu-moon" aria-hidden="true"></div>
+              <div class="menu-art-coordinate coordinate-top">ALT <b>28.4°</b></div>
+              <div class="menu-art-coordinate coordinate-bottom">UMBRA IN TRANSIT <span>·</span> IX</div>
+              <div class="menu-art-crosshair" aria-hidden="true"></div>
+            </div>
+          </section>
+
+          <section class="menu-view menu-subview" id="menu-levels" aria-labelledby="levels-title" hidden>
+            <div class="subview-heading">
+              <div>
+                <p class="menu-kicker"><span></span> Choose a destination</p>
+                <h2 id="levels-title">Level selection</h2>
+                <p class="subview-description">Select an observatory field to preview.</p>
+              </div>
+              <button class="back-button" type="button" data-action="back-home">← <span>Main menu</span></button>
+            </div>
+            <div class="level-grid">
+              <button class="level-card is-selected" type="button" data-level="0" aria-pressed="true">
+                <span class="level-number">01 <i>AVAILABLE</i></span>
+                <span class="level-orb orb-first" aria-hidden="true"></span>
+                <strong>First Light</strong>
+                <span class="level-detail">Celestial deck · Dome 03</span>
+                <span class="level-check" aria-hidden="true">✓</span>
+              </button>
+              <button class="level-card" type="button" data-level="1" aria-pressed="false">
+                <span class="level-number">02 <i>AVAILABLE</i></span>
+                <span class="level-orb orb-second" aria-hidden="true"></span>
+                <strong>Umbra Crossing</strong>
+                <span class="level-detail">Transfer bay · Rail A</span>
+                <span class="level-check" aria-hidden="true">✓</span>
+              </button>
+              <button class="level-card" type="button" data-level="2" aria-pressed="false">
+                <span class="level-number">03 <i>AVAILABLE</i></span>
+                <span class="level-orb orb-third" aria-hidden="true"></span>
+                <strong>Deep Orbit</strong>
+                <span class="level-detail">Rheostat core · Sector 09</span>
+                <span class="level-check" aria-hidden="true">✓</span>
+              </button>
+            </div>
+            <div class="level-launch-row">
+              <span class="selected-level-label">SELECTED FIELD <strong id="selected-level-name" aria-live="polite">First Light</strong></span>
+              <button class="menu-button menu-button-primary launch-button" type="button" data-action="launch-level">
+                <span>Enter observatory</span><span class="button-arrow" aria-hidden="true">↗</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="menu-view menu-subview instructions-view" id="menu-instructions" aria-labelledby="instructions-title" hidden>
+            <div class="subview-heading">
+              <div>
+                <p class="menu-kicker"><span></span> Field guide · 01</p>
+                <h2 id="instructions-title">Before the eclipse</h2>
+              </div>
+              <button class="back-button" type="button" data-action="back-home">← <span>Main menu</span></button>
+            </div>
+            <div class="instruction-grid">
+              <article class="instruction-card">
+                <span class="instruction-index">01</span>
+                <h3>Choose a field</h3>
+                <p>Open Level Selection and choose an observatory destination to preview.</p>
+              </article>
+              <article class="instruction-card">
+                <span class="instruction-index">02</span>
+                <h3>Enter the dome</h3>
+                <p>Play opens the observatory scene. Use Return to Menu whenever you want to leave.</p>
+              </article>
+              <article class="instruction-card">
+                <span class="instruction-index">03</span>
+                <h3>Set your sound</h3>
+                <p>Use the sound toggle for subtle interface tones. The scene is a preview; gameplay controls are not active yet.</p>
+              </article>
+            </div>
+            <button class="menu-button menu-button-primary instructions-continue" type="button" data-action="play">
+              <span>Enter observatory</span><span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+          </section>
+        </div>
+
+        <footer class="menu-footer">
+          <span><i></i> ELIPSE RHEOSTAT <b>/</b> OUTER OBSERVATORY</span>
+          <span>STATION 07 <b>·</b> BUILD 0.1</span>
+        </footer>
+      </section>
+
+      <div class="game-screen" id="game-screen" hidden>
       <header class="topbar">
         <div class="brand" aria-label="Elipse Rheostat">
           <span class="brand-mark" aria-hidden="true">
@@ -36,12 +168,17 @@
             <span class="meta-label">CYCLE</span>
             <span class="meta-value">04 <span class="meta-muted">/ 12</span></span>
           </div>
+          <button class="sound-toggle game-sound" type="button" data-action="toggle-sound" aria-pressed="true" aria-label="Toggle sound">
+            <span class="sound-icon" aria-hidden="true">♫</span>
+            <span data-sound-label>Sound on</span>
+          </button>
+          <button class="return-menu-button" id="return-menu-button" type="button" data-action="back-home">Menu</button>
         </div>
       </header>
 
       <section class="mission-heading" aria-labelledby="mission-title">
         <div>
-          <p class="eyebrow">Outer observatory · night shift</p>
+          <p class="eyebrow" id="mission-context">Outer observatory · night shift</p>
           <h1 id="mission-title">The quiet side of the <span>eclipse</span></h1>
         </div>
         <div class="mission-tag">
@@ -173,9 +310,10 @@
       </div>
 
       <footer class="statusbar">
-        <span><span class="status-key">ER</span> ELIPSE RHEOSTAT <i>/</i> OBSERVATORY INTERFACE</span>
+        <span><span class="status-key">ER</span> ELIPSE RHEOSTAT <i>/</i> <span id="active-level-label">FIRST LIGHT</span></span>
         <span>SECTOR 09 <i>·</i> ORBITAL STATION</span>
       </footer>
+      </div>
     </main>
   </body>
 </html>
