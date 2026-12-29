@@ -226,10 +226,15 @@ function drawScene(time) {
   drawBackground(context, sceneWidth, sceneHeight);
   drawStars(context, sceneWidth, sceneHeight, time);
   drawDome(context, sceneWidth, sceneHeight);
-  drawEclipseInstrument(context, sceneWidth, sceneHeight, time);
+  drawCelestialBodies(context, sceneWidth, sceneHeight);
   drawObservatoryFloor(context, sceneWidth, sceneHeight);
+  drawSolarPenumbra(context, sceneWidth, sceneHeight, time);
+  drawEclipseInstrument(context, sceneWidth, sceneHeight, time);
+  drawLaneMarkings(context, sceneWidth, sceneHeight);
   drawConveyor(context, sceneWidth * 0.025, sceneHeight * 0.79, sceneWidth * 0.36, "A", time, 1);
   drawConveyor(context, sceneWidth * 0.615, sceneHeight * 0.79, sceneWidth * 0.36, "B", time, -1);
+  drawControlStation(context, sceneWidth * 0.035, sceneHeight * 0.59, sceneWidth * 0.17, sceneHeight * 0.13, "COIL A", "#76e4d4");
+  drawControlStation(context, sceneWidth * 0.795, sceneHeight * 0.59, sceneWidth * 0.17, sceneHeight * 0.13, "PHASE B", "#e7b46b");
   drawPlatform(context, sceneWidth, sceneHeight);
   drawSceneLabels(context, sceneWidth, sceneHeight);
 }
@@ -242,10 +247,16 @@ function drawBackground(ctx, width, height) {
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, width, height);
 
-  const glow = ctx.createRadialGradient(width * 0.5, height * 0.48, 0, width * 0.5, height * 0.48, width * 0.58);
-  glow.addColorStop(0, "rgba(54, 105, 113, 0.3)");
+  const glow = ctx.createRadialGradient(width * 0.5, height * 0.42, 0, width * 0.5, height * 0.42, width * 0.64);
+  glow.addColorStop(0, "rgba(54, 105, 113, 0.28)");
   glow.addColorStop(1, "rgba(20, 33, 45, 0)");
   ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
+
+  const nebula = ctx.createRadialGradient(width * 0.78, height * 0.31, 0, width * 0.78, height * 0.31, width * 0.3);
+  nebula.addColorStop(0, "rgba(132, 103, 91, 0.13)");
+  nebula.addColorStop(1, "rgba(132, 103, 91, 0)");
+  ctx.fillStyle = nebula;
   ctx.fillRect(0, 0, width, height);
 }
 
@@ -313,6 +324,45 @@ function drawDome(ctx, width, height) {
   ctx.quadraticCurveTo(centerX, height * 0.54, width * 0.88, height * 0.66);
   ctx.strokeStyle = "rgba(135, 184, 190, 0.1)";
   ctx.stroke();
+  ctx.restore();
+}
+
+function drawCelestialBodies(ctx, width, height) {
+  const planetX = width * 0.84;
+  const planetY = height * 0.3;
+  const planetRadius = Math.max(6, Math.min(width, height) * 0.027);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(planetX, planetY, planetRadius * 1.9, planetRadius * 0.58, -0.32, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(201, 185, 143, 0.48)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  const planet = ctx.createRadialGradient(
+    planetX - planetRadius * 0.35,
+    planetY - planetRadius * 0.42,
+    0,
+    planetX,
+    planetY,
+    planetRadius,
+  );
+  planet.addColorStop(0, "#b9a987");
+  planet.addColorStop(0.55, "#596d73");
+  planet.addColorStop(1, "#1a2932");
+  ctx.beginPath();
+  ctx.arc(planetX, planetY, planetRadius, 0, Math.PI * 2);
+  ctx.fillStyle = planet;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(204, 219, 205, 0.52)";
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(width * 0.17, height * 0.48, 2, 0, Math.PI * 2);
+  ctx.fillStyle = "#e7b46b";
+  ctx.shadowColor = "#e7b46b";
+  ctx.shadowBlur = 8;
+  ctx.fill();
   ctx.restore();
 }
 
@@ -407,21 +457,128 @@ function drawObservatoryFloor(ctx, width, height) {
   ctx.closePath();
   ctx.clip();
 
-  ctx.strokeStyle = "rgba(119, 164, 166, 0.09)";
+  ctx.strokeStyle = "rgba(119, 164, 166, 0.16)";
   ctx.lineWidth = 1;
-  for (let index = -4; index <= 4; index += 1) {
+  for (let index = -5; index <= 5; index += 1) {
     ctx.beginPath();
-    ctx.moveTo(width * (0.5 + index * 0.065), horizon);
-    ctx.lineTo(width * (0.5 + index * 0.28), height);
+    ctx.moveTo(width * (0.5 + index * 0.045), horizon);
+    ctx.lineTo(width * (0.5 + index * 0.22), height);
     ctx.stroke();
   }
 
-  for (let index = 1; index <= 4; index += 1) {
-    const y = horizon + (height - horizon) * (index / 5);
+  for (let index = 1; index <= 5; index += 1) {
+    const y = horizon + (height - horizon) * (index / 6);
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(width, y);
     ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawSolarPenumbra(ctx, width, height, time) {
+  const centerX = width * 0.5;
+  const sourceY = height * 0.56;
+  const horizon = height * 0.745;
+  const zoneY = height * 0.775;
+  const sourceWidth = Math.min(width * 0.09, height * 0.09);
+  const zoneWidth = width * 0.29;
+  const pulse = 0.88 + Math.sin(time * 0.55) * 0.06;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(width * 0.2, horizon);
+  ctx.lineTo(width * 0.8, horizon);
+  ctx.lineTo(width, height);
+  ctx.lineTo(0, height);
+  ctx.closePath();
+  ctx.clip();
+
+  const penumbra = ctx.createLinearGradient(0, sourceY, 0, height);
+  penumbra.addColorStop(0, "rgba(231, 180, 107, 0.015)");
+  penumbra.addColorStop(0.58, `rgba(231, 180, 107, ${0.035 * pulse})`);
+  penumbra.addColorStop(1, `rgba(118, 228, 212, ${0.14 * pulse})`);
+  ctx.beginPath();
+  ctx.moveTo(centerX - sourceWidth, sourceY);
+  ctx.lineTo(centerX + sourceWidth, sourceY);
+  ctx.lineTo(centerX + zoneWidth, height);
+  ctx.lineTo(centerX - zoneWidth, height);
+  ctx.closePath();
+  ctx.fillStyle = penumbra;
+  ctx.fill();
+
+  const umbra = ctx.createLinearGradient(0, sourceY, 0, height);
+  umbra.addColorStop(0, "rgba(8, 14, 20, 0.02)");
+  umbra.addColorStop(1, "rgba(8, 15, 23, 0.78)");
+  ctx.beginPath();
+  ctx.moveTo(centerX - sourceWidth * 0.38, sourceY);
+  ctx.lineTo(centerX + sourceWidth * 0.38, sourceY);
+  ctx.lineTo(centerX + width * 0.135, height);
+  ctx.lineTo(centerX - width * 0.135, height);
+  ctx.closePath();
+  ctx.fillStyle = umbra;
+  ctx.fill();
+
+  const penumbraGlow = ctx.createRadialGradient(centerX, zoneY, 0, centerX, zoneY, zoneWidth);
+  penumbraGlow.addColorStop(0, "rgba(231, 180, 107, 0.12)");
+  penumbraGlow.addColorStop(0.55, "rgba(118, 228, 212, 0.15)");
+  penumbraGlow.addColorStop(1, "rgba(118, 228, 212, 0)");
+  ctx.beginPath();
+  ctx.ellipse(centerX, zoneY, zoneWidth, height * 0.042, 0, 0, Math.PI * 2);
+  ctx.fillStyle = penumbraGlow;
+  ctx.fill();
+  ctx.setLineDash([5, 6]);
+  ctx.strokeStyle = "rgba(140, 223, 208, 0.58)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const umbraGlow = ctx.createRadialGradient(centerX, zoneY, 0, centerX, zoneY, width * 0.16);
+  umbraGlow.addColorStop(0, "rgba(5, 10, 17, 0.82)");
+  umbraGlow.addColorStop(0.78, "rgba(13, 27, 35, 0.46)");
+  umbraGlow.addColorStop(1, "rgba(118, 228, 212, 0)");
+  ctx.beginPath();
+  ctx.ellipse(centerX, zoneY, width * 0.15, height * 0.025, 0, 0, Math.PI * 2);
+  ctx.fillStyle = umbraGlow;
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(172, 232, 220, 0.84)";
+  ctx.font = "7px Consolas, monospace";
+  ctx.textAlign = "left";
+  ctx.fillText("PENUMBRA", centerX - zoneWidth * 0.88, zoneY - 2);
+  ctx.fillStyle = "rgba(221, 193, 148, 0.9)";
+  ctx.textAlign = "center";
+  ctx.fillText("UMBRA", centerX, zoneY + 3);
+  ctx.restore();
+}
+
+function drawLaneMarkings(ctx, width, height) {
+  const horizon = height * 0.745;
+  const nearFloor = height * 0.98;
+  const lanes = [
+    { nearLeft: 0.015, nearRight: 0.43, farLeft: 0.25, farRight: 0.41, label: "A" },
+    { nearLeft: 0.57, nearRight: 0.985, farLeft: 0.59, farRight: 0.75, label: "B" },
+  ];
+
+  ctx.save();
+  ctx.lineWidth = 1;
+  for (const lane of lanes) {
+    const edge = ctx.createLinearGradient(0, horizon, 0, nearFloor);
+    edge.addColorStop(0, "rgba(118, 228, 212, 0.12)");
+    edge.addColorStop(0.45, "rgba(118, 228, 212, 0.35)");
+    edge.addColorStop(1, "rgba(118, 228, 212, 0.08)");
+    ctx.strokeStyle = edge;
+    ctx.beginPath();
+    ctx.moveTo(width * lane.farLeft, horizon);
+    ctx.lineTo(width * lane.nearLeft, nearFloor);
+    ctx.moveTo(width * lane.farRight, horizon);
+    ctx.lineTo(width * lane.nearRight, nearFloor);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(176, 211, 205, 0.72)";
+    ctx.font = "8px Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`LANE ${lane.label}`, width * ((lane.nearLeft + lane.nearRight) / 2), height * 0.91);
   }
   ctx.restore();
 }
@@ -481,6 +638,62 @@ function drawConveyor(ctx, x, y, width, label, time, direction) {
   ctx.font = "9px Consolas, monospace";
   ctx.textAlign = "left";
   ctx.fillText(`TRANSFER RAIL ${label}`, x + 3, y - 6);
+}
+
+function drawControlStation(ctx, x, y, width, height, label, accent) {
+  const padding = Math.max(5, width * 0.07);
+  const radius = Math.max(3, width * 0.035);
+
+  ctx.save();
+  roundedRect(ctx, x, y, width, height, radius);
+  const housing = ctx.createLinearGradient(x, y, x + width, y + height);
+  housing.addColorStop(0, "#29363d");
+  housing.addColorStop(0.45, "#121c23");
+  housing.addColorStop(1, "#202d33");
+  ctx.fillStyle = housing;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(160, 190, 188, 0.58)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.fillStyle = accent;
+  ctx.font = "bold 7px Consolas, monospace";
+  ctx.textAlign = "left";
+  ctx.fillText(label, x + padding, y + height * 0.2);
+
+  const screenX = x + padding;
+  const screenY = y + height * 0.31;
+  const screenWidth = width * 0.43;
+  const screenHeight = height * 0.34;
+  ctx.fillStyle = "rgba(6, 14, 20, 0.9)";
+  ctx.fillRect(screenX, screenY, screenWidth, screenHeight);
+  ctx.strokeStyle = `${accent}88`;
+  ctx.strokeRect(screenX, screenY, screenWidth, screenHeight);
+  ctx.fillStyle = `${accent}bb`;
+  ctx.fillRect(screenX + 3, screenY + 3, Math.max(3, screenWidth * 0.2), 2);
+  ctx.fillRect(screenX + 3, screenY + screenHeight - 5, screenWidth * 0.68, 1);
+
+  ctx.beginPath();
+  ctx.arc(x + width * 0.73, y + height * 0.5, Math.min(width, height) * 0.16, 0, Math.PI * 2);
+  ctx.fillStyle = "#0b1218";
+  ctx.fill();
+  ctx.strokeStyle = `${accent}aa`;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x + width * 0.73, y + height * 0.5);
+  ctx.lineTo(x + width * 0.78, y + height * 0.4);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = accent;
+  ctx.shadowColor = accent;
+  ctx.shadowBlur = 5;
+  ctx.beginPath();
+  ctx.arc(x + width - padding, y + height * 0.19, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.restore();
 }
 
 function drawPlatform(ctx, width, height) {
