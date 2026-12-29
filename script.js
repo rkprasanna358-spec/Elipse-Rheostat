@@ -113,6 +113,7 @@ const levels = [
 const state = {
   selectedLevel: 0,
   soundEnabled: true,
+  selectedBeltId: "A",
 };
 let audioContext;
 
@@ -217,6 +218,43 @@ function setConveyorSpeed(beltId, requestedSpeed) {
   updateSpeedControl(belt);
   updateConveyorCargo(0);
   drawScene(elapsed, reducedMotion ? 0 : elapsed);
+}
+
+function selectConveyor(beltId, focusSlider = false) {
+  const belt = conveyorBelts.find((candidate) => candidate.id === beltId);
+  if (!belt) {
+    throw new RangeError(`Unknown conveyor: ${beltId}`);
+  }
+
+  state.selectedBeltId = beltId;
+  for (const control of document.querySelectorAll("[data-speed-control]")) {
+    control.classList.toggle("is-selected", control.dataset.speedControl === beltId);
+  }
+
+  const selectionStatus = document.querySelector("[data-selected-belt-status]");
+  if (!selectionStatus) {
+    throw new Error("The selected conveyor status is missing.");
+  }
+  const statusText = `Selected rail ${beltId}`;
+  if (selectionStatus.textContent !== statusText) {
+    selectionStatus.textContent = statusText;
+  }
+
+  if (focusSlider) {
+    const slider = document.querySelector(`[data-speed-slider="${beltId}"]`);
+    if (!(slider instanceof HTMLInputElement)) {
+      throw new Error(`Speed slider for conveyor ${beltId} is missing.`);
+    }
+    slider.focus();
+  }
+}
+
+function adjustSelectedConveyor(delta) {
+  const belt = conveyorBelts.find((candidate) => candidate.id === state.selectedBeltId);
+  if (!belt) {
+    throw new RangeError(`Unknown selected conveyor: ${state.selectedBeltId}`);
+  }
+  setConveyorSpeed(belt.id, belt.speed + delta);
 }
 
 function updateTide(deltaSeconds) {
@@ -330,6 +368,11 @@ document.addEventListener("click", (event) => {
     return;
   }
 
+  const controlModule = event.target.closest("[data-speed-control]");
+  if (controlModule) {
+    selectConveyor(controlModule.dataset.speedControl);
+  }
+
   const button = event.target.closest("button");
   if (!button || button.disabled) {
     return;
@@ -381,6 +424,50 @@ document.addEventListener("click", (event) => {
   }
 });
 
+document.addEventListener("focusin", (event) => {
+  if (!(event.target instanceof Element)) {
+    return;
+  }
+
+  const controlModule = event.target.closest("[data-speed-control]");
+  if (controlModule) {
+    selectConveyor(controlModule.dataset.speedControl);
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (
+    gameScreen.hidden ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.target instanceof HTMLTextAreaElement ||
+    event.target instanceof HTMLSelectElement ||
+    (event.target instanceof HTMLInputElement && event.target.type !== "range") ||
+    (event.target instanceof HTMLElement && event.target.isContentEditable)
+  ) {
+    return;
+  }
+
+  if (event.key === "1" || event.key === "2") {
+    selectConveyor(event.key === "1" ? "A" : "B", true);
+    event.preventDefault();
+    return;
+  }
+
+  if (
+    event.target instanceof HTMLInputElement &&
+    event.target.type === "range"
+  ) {
+    return;
+  }
+
+  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    adjustSelectedConveyor(event.key === "ArrowUp" ? 2 : -2);
+    event.preventDefault();
+  }
+});
+
 document.addEventListener("input", (event) => {
   const slider = event.target;
   if (!(slider instanceof HTMLInputElement) || !slider.hasAttribute("data-speed-slider")) {
@@ -393,6 +480,7 @@ document.addEventListener("input", (event) => {
 for (const belt of conveyorBelts) {
   updateSpeedControl(belt);
 }
+selectConveyor(state.selectedBeltId);
 updateTideHud();
 updateSoundButtons();
 

@@ -125,12 +125,12 @@
               <article class="instruction-card">
                 <span class="instruction-index">02</span>
                 <h3>Tune each rail</h3>
-                <p>Use a rail's slider or − / + buttons to set its clear-field speed independently.</p>
+                <p>Click a rail or press 1/2 to select it. Use ↑/↓ for 2 px/s steps; sliders and −/+ also work.</p>
               </article>
               <article class="instruction-card">
                 <span class="instruction-index">03</span>
-                <h3>Read the shadows</h3>
-                <p>Penumbra slows cargo to 70%; deep umbra slows it to 35%. The live readout shows cargo speed after the shadow effect.</p>
+                <h3>Balance the flow</h3>
+                <p>Tune both rails independently and track cargo-speed and collision alerts. Penumbra slows cargo to 70%; umbra to 35%.</p>
               </article>
             </div>
             <button class="menu-button menu-button-primary instructions-continue" type="button" data-action="play">
@@ -197,7 +197,14 @@
             <span class="panel-index">01</span>
           </div>
 
-          <section class="control-module" data-speed-control="A" aria-labelledby="rail-a-title">
+          <section
+            class="control-module"
+            data-speed-control="A"
+            aria-labelledby="rail-a-title"
+            aria-describedby="rail-control-instructions"
+            aria-keyshortcuts="1 ArrowUp ArrowDown"
+            tabindex="0"
+          >
             <div class="module-label">
               <span id="rail-a-title">RAIL A · PENUMBRA</span>
               <span class="module-state" data-belt-direction>→ EAST</span>
@@ -236,7 +243,14 @@
             </div>
           </section>
 
-          <section class="control-module" data-speed-control="B" aria-labelledby="rail-b-title">
+          <section
+            class="control-module"
+            data-speed-control="B"
+            aria-labelledby="rail-b-title"
+            aria-describedby="rail-control-instructions"
+            aria-keyshortcuts="2 ArrowUp ArrowDown"
+            tabindex="0"
+          >
             <div class="module-label">
               <span id="rail-b-title">RAIL B · UMBRA</span>
               <span class="module-state state-warm" data-belt-direction>← WEST</span>
@@ -281,7 +295,10 @@
           </div>
           <div class="panel-footnote">
             <span class="footnote-icon" aria-hidden="true">⌁</span>
-            <p>Set clear-field speed here. Shadow zones slow cargo automatically.</p>
+            <p id="rail-control-instructions">
+              Click a rail or press 1/2 to select it. Use ↑/↓ for 2 px/s steps; sliders and −/+ also work.
+              <span class="control-selection-status" data-selected-belt-status role="status" aria-live="polite">Selected rail A</span>
+            </p>
           </div>
         </aside>
 

@@ -935,6 +935,24 @@ button:focus-visible {
   border-bottom: 1px solid rgb(143 160 178 / 11%);
 }
 
+.control-module.is-selected {
+  border-bottom-color: rgb(118 228 212 / 38%);
+  background: linear-gradient(90deg, rgb(118 228 212 / 7%), transparent 88%);
+  box-shadow: inset 2px 0 var(--cyan);
+}
+
+.control-module[data-speed-control="B"].is-selected {
+  border-bottom-color: rgb(231 180 107 / 38%);
+  background: linear-gradient(90deg, rgb(231 180 107 / 7%), transparent 88%);
+  box-shadow: inset 2px 0 var(--amber);
+}
+
+.control-module:focus-visible {
+  border-radius: 3px;
+  outline: 1px solid rgb(118 228 212 / 60%);
+  outline-offset: 3px;
+}
+
 .module-label,
 .telemetry-label {
   display: flex;
@@ -1379,6 +1397,15 @@ button:focus-visible {
   color: #8c9aa5;
   font-size: 0.65rem;
   line-height: 1.55;
+}
+
+.control-selection-status {
+  display: block;
+  margin-top: 6px;
+  color: var(--cyan);
+  font-family: var(--mono);
+  font-size: 0.57rem;
+  letter-spacing: 0.04em;
 }
 
 .panel-footnote strong {
