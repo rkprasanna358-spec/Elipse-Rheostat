@@ -1138,6 +1138,28 @@ button:focus-visible {
   text-overflow: ellipsis;
 }
 
+.collision-warning[hidden] {
+  display: none;
+}
+
+.collision-warning {
+  margin-top: 5px;
+  padding: 6px 8px;
+  border: 1px solid rgb(231 180 107 / 35%);
+  border-radius: 3px;
+  background: rgb(231 180 107 / 8%);
+  color: #e7b46b;
+  font-family: var(--mono);
+  font-size: 0.48rem;
+  letter-spacing: 0.04em;
+}
+
+.collision-warning.is-danger {
+  border-color: rgb(255 104 111 / 50%);
+  background: rgb(255 104 111 / 12%);
+  color: #ff858a;
+}
+
 .zone-legend {
   display: grid;
   gap: 8px;

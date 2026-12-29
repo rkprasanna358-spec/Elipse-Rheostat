@@ -34,8 +34,8 @@ const conveyorBelts = [
     speed: 42,
     direction: "right",
     cargo: [
-      { position: 0.2, kind: "canister", color: "#76e4d4" },
-      { position: 0.68, kind: "crystal", color: "#e7b46b" },
+      { position: 0.43, kind: "canister", color: "#76e4d4" },
+      { position: 0.62, kind: "crystal", color: "#e7b46b" },
     ],
   },
   {
@@ -46,8 +46,8 @@ const conveyorBelts = [
     speed: 24,
     direction: "left",
     cargo: [
-      { position: 0.28, kind: "crate", color: "#91b6d2" },
-      { position: 0.76, kind: "orb", color: "#c59bef" },
+      { position: 0.29, kind: "crate", color: "#91b6d2" },
+      { position: 0.48, kind: "orb", color: "#c59bef" },
     ],
   },
 ];
@@ -349,26 +349,99 @@ function updateConveyorCargo(deltaSeconds) {
 
   for (const belt of conveyorBelts) {
     const direction = belt.direction === "right" ? 1 : -1;
+    const beltWidth = sceneWidth * belt.width;
     const beltHeight = getConveyorHeight(belt, sceneWidth);
 
     for (const cargo of belt.cargo) {
-      const x = sceneWidth * (belt.x + cargo.position * belt.width);
-      const y = sceneHeight * belt.y + beltHeight * 0.28;
-      const influence = getShadowInfluence(x, y, sceneWidth, sceneHeight);
-      cargo.zone = influence.zone;
-      cargo.speedFactor = influence.speedFactor;
-
-      if (deltaSeconds > 0) {
-        const distance = (belt.speed * influence.speedFactor * deltaSeconds) / (sceneWidth * belt.width);
-        cargo.position = (cargo.position + direction * distance + 1) % 1;
-      }
-
-      const movedX = sceneWidth * (belt.x + cargo.position * belt.width);
-      const currentInfluence = getShadowInfluence(movedX, y, sceneWidth, sceneHeight);
-      cargo.zone = currentInfluence.zone;
-      cargo.speedFactor = currentInfluence.speedFactor;
+      applyCargoShadowEffect(belt, cargo, beltHeight);
     }
+
+    calculateCollisionBraking(belt, beltWidth, beltHeight);
+
+    if (deltaSeconds > 0) {
+      for (const cargo of belt.cargo) {
+        const distance = (
+          belt.speed *
+          cargo.speedFactor *
+          cargo.collisionFactor *
+          deltaSeconds
+        ) / beltWidth;
+        cargo.position = (cargo.position + direction * distance + 1) % 1;
+        applyCargoShadowEffect(belt, cargo, beltHeight);
+      }
+    }
+
+    calculateCollisionBraking(belt, beltWidth, beltHeight);
     updateBeltEffectReadout(belt);
+  }
+}
+
+function applyCargoShadowEffect(belt, cargo, beltHeight) {
+  const x = sceneWidth * (belt.x + cargo.position * belt.width);
+  const y = sceneHeight * belt.y + beltHeight * 0.28;
+  const influence = getShadowInfluence(x, y, sceneWidth, sceneHeight);
+  cargo.zone = influence.zone;
+  cargo.speedFactor = influence.speedFactor;
+}
+
+function calculateCollisionBraking(belt, beltWidth, beltHeight) {
+  belt.collisionWarning = false;
+  belt.collisionDanger = false;
+  belt.collisionBraking = false;
+  belt.collisionStopped = false;
+  belt.trackBrakeFactor = 1;
+  for (const cargo of belt.cargo) {
+    cargo.collisionFactor = 1;
+  }
+  if (belt.cargo.length < 2) {
+    return;
+  }
+
+  const direction = belt.direction === "right" ? 1 : -1;
+  const orderedCargo = [...belt.cargo].sort((first, second) =>
+    direction * (first.position - second.position),
+  );
+  const objectWidth = Math.max(12, Math.min(18, beltHeight * 0.48));
+  const safeDistance = objectWidth + 5;
+  const warningDistance = Math.max(safeDistance + 18, beltWidth * 0.24);
+
+  for (let index = 0; index < orderedCargo.length; index += 1) {
+    const follower = orderedCargo[index];
+    const leader = orderedCargo[(index + 1) % orderedCargo.length];
+    const gapFraction = direction > 0
+      ? (leader.position - follower.position + 1) % 1
+      : (follower.position - leader.position + 1) % 1;
+    const gap = gapFraction * beltWidth;
+
+    if (gap > warningDistance) {
+      continue;
+    }
+
+    const danger = gap <= safeDistance + 1;
+    const followerSpeed = belt.speed * follower.speedFactor;
+    const leaderSpeed = belt.speed * leader.speedFactor;
+    const closing = followerSpeed > leaderSpeed;
+    if (!closing && !danger) {
+      continue;
+    }
+
+    belt.collisionWarning = true;
+    if (danger) {
+      belt.collisionDanger = true;
+    }
+    if (!closing) {
+      continue;
+    }
+
+    const brakeFactor = danger
+      ? 0
+      : Math.max(0, Math.min(1, (gap - safeDistance) / (warningDistance - safeDistance)));
+    if (danger) {
+      belt.collisionStopped = true;
+    }
+    follower.collisionFactor = Math.min(follower.collisionFactor, brakeFactor);
+    belt.trackBrakeFactor = Math.min(belt.trackBrakeFactor, brakeFactor);
+    belt.collisionBraking = belt.collisionBraking || brakeFactor < 1;
   }
 }
 
@@ -405,7 +478,9 @@ function updateBeltEffectReadout(belt) {
   }
 
   const zones = [...new Set(belt.cargo.map((cargo) => cargo.zone))];
-  const effectiveSpeeds = belt.cargo.map((cargo) => Math.round(belt.speed * cargo.speedFactor));
+  const effectiveSpeeds = belt.cargo.map((cargo) =>
+    Math.round(belt.speed * cargo.speedFactor * cargo.collisionFactor),
+  );
   const minimum = Math.min(...effectiveSpeeds);
   const maximum = Math.max(...effectiveSpeeds);
   let stateName = "clear";
@@ -433,6 +508,27 @@ function updateBeltEffectReadout(belt) {
   indicator.className = `zone-effect-indicator is-${stateName}`;
   if (readout.textContent !== text) {
     readout.textContent = text;
+  }
+  updateCollisionWarning(belt);
+}
+
+function updateCollisionWarning(belt) {
+  const warning = document.querySelector(`[data-collision-warning="${belt.id}"]`);
+  if (!warning) {
+    throw new Error(`Collision warning for conveyor ${belt.id} is missing.`);
+  }
+
+  warning.hidden = !belt.collisionWarning;
+  warning.classList.toggle("is-danger", belt.collisionDanger);
+  const message = belt.collisionDanger
+    ? belt.collisionStopped
+      ? "GAP CRITICAL · CARGO STOPPED"
+      : "GAP CRITICAL · CAUTION"
+    : belt.collisionBraking
+      ? "CARGO CLOSE · AUTO-BRAKING"
+      : "CARGO GAP LOW · CAUTION";
+  if (warning.textContent !== message) {
+    warning.textContent = message;
   }
 }
 
@@ -834,7 +930,13 @@ function drawConveyor(ctx, belt, sceneWidth, sceneHeight, time) {
     const baseX = x + stripe;
     const sampleX = Math.max(x, Math.min(x + width, baseX + spacing / 2));
     const influence = getShadowInfluence(sampleX, y + height * 0.28, sceneWidth, sceneHeight);
-    const offset = (time * belt.speed * influence.speedFactor * direction) % spacing;
+    const offset = (
+      time *
+      belt.speed *
+      influence.speedFactor *
+      belt.trackBrakeFactor *
+      direction
+    ) % spacing;
     const stripeX = baseX + offset;
     ctx.beginPath();
     ctx.moveTo(stripeX, y + 10);
