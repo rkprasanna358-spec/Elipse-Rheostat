@@ -37,6 +37,11 @@ const conveyorBelts = [
     floodDirection: "right",
     defaultFloodDirection: "right",
     collisionOccurred: false,
+    contactActive: false,
+    collisionIncidentCount: 0,
+    warningEpisodeActive: false,
+    warningHadContact: false,
+    lastWarningCollisionCount: 0,
     cargo: [
       { position: 0.43, kind: "canister", color: "#76e4d4" },
       { position: 0.62, kind: "crystal", color: "#e7b46b" },
@@ -53,6 +58,11 @@ const conveyorBelts = [
     floodDirection: "left",
     defaultFloodDirection: "left",
     collisionOccurred: false,
+    contactActive: false,
+    collisionIncidentCount: 0,
+    warningEpisodeActive: false,
+    warningHadContact: false,
+    lastWarningCollisionCount: 0,
     cargo: [
       { position: 0.29, kind: "crate", color: "#91b6d2" },
       { position: 0.48, kind: "orb", color: "#c59bef" },
@@ -69,6 +79,11 @@ const conveyorBelts = [
     floodDirection: "right",
     defaultFloodDirection: "right",
     collisionOccurred: false,
+    contactActive: false,
+    collisionIncidentCount: 0,
+    warningEpisodeActive: false,
+    warningHadContact: false,
+    lastWarningCollisionCount: 0,
     cargo: [
       { position: 0.22, kind: "crystal", color: "#e7b46b" },
       { position: 0.68, kind: "orb", color: "#c59bef" },
@@ -191,6 +206,15 @@ const splitChallenge = {
   collisionBeltId: null,
   tideReversals: 0,
 };
+const scoreState = {
+  total: 0,
+  collisionCount: 0,
+  elapsedSeconds: 0,
+  active: false,
+  awardedTargets: new Set(),
+};
+const TARGET_ALIGNMENT_POINTS = 100;
+const SAFE_BRAKE_POINTS = 25;
 const tutorialSteps = [
   {
     title: "Select Rail A",
@@ -231,6 +255,142 @@ let audioContext;
 
 function getActiveBelts() {
   return conveyorBelts.filter((belt) => state.activeBeltIds.includes(belt.id));
+}
+
+function formatHudTime(seconds) {
+  const wholeSeconds = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(wholeSeconds / 60);
+  return `${String(minutes).padStart(2, "0")}:${String(wholeSeconds % 60).padStart(2, "0")}`;
+}
+
+function getObjectiveHudState() {
+  const level = levels[state.selectedLevel];
+  if (level.tutorial) {
+    const targets = { A: 24, B: 20 };
+    const alignedCount = Object.entries(targets).filter(([beltId, target]) =>
+      conveyorBelts.find((belt) => belt.id === beltId).speed === target,
+    ).length;
+    const collisionFree = tutorialObjective.failureReason !== "collision";
+    const timeProgress = Math.min(
+      tutorialObjective.elapsedSeconds / TUTORIAL_OBJECTIVE_SECONDS,
+      1,
+    );
+    const progress = tutorialObjective.status === "success"
+      ? 100
+      : Math.floor(((alignedCount + timeProgress + Number(collisionFree)) / 4) * 100);
+    const status = tutorialObjective.status === "success"
+      ? "SUCCESS"
+      : tutorialObjective.status === "failure"
+        ? "FAILED"
+        : scoreState.active
+          ? "ACTIVE"
+          : "READY";
+    return {
+      hasObjective: true,
+      progress,
+      status,
+      detail: `${alignedCount}/2 targets · ${formatHudTime(tutorialObjective.elapsedSeconds)} / 00:45 · ${collisionFree ? "collision-free" : "contact detected"}`,
+    };
+  }
+
+  if (level.challenge) {
+    const targets = Object.entries(level.challenge.targets);
+    const alignedCount = targets.filter(([beltId, target]) =>
+      conveyorBelts.find((belt) => belt.id === beltId).speed === target,
+    ).length;
+    const tidesSurvived = Math.min(
+      splitChallenge.tideReversals,
+      level.challenge.requiredTideReversals,
+    );
+    const collisionFree = splitChallenge.failureReason !== "collision";
+    const timeProgress = Math.min(
+      splitChallenge.elapsedSeconds / level.challenge.durationSeconds,
+      1,
+    );
+    const totalProgressUnits = targets.length + level.challenge.requiredTideReversals + 2;
+    const progress = splitChallenge.status === "success"
+      ? 100
+      : Math.floor(
+        ((alignedCount + tidesSurvived + timeProgress + Number(collisionFree)) /
+          totalProgressUnits) *
+          100,
+      );
+    const status = splitChallenge.status === "success"
+      ? "SUCCESS"
+      : splitChallenge.status === "failure"
+        ? "FAILED"
+        : scoreState.active
+          ? "ACTIVE"
+          : "READY";
+    return {
+      hasObjective: true,
+      progress,
+      status,
+      detail: `${alignedCount}/${targets.length} targets · tide ${tidesSurvived}/${level.challenge.requiredTideReversals} · ${formatHudTime(splitChallenge.elapsedSeconds)} / ${formatHudTime(level.challenge.durationSeconds)} · ${collisionFree ? "collision-free" : "contact detected"}`,
+    };
+  }
+
+  return {
+    hasObjective: false,
+    progress: 0,
+    status: scoreState.active ? "OPEN" : "READY",
+    detail: "No timed objective in this sector.",
+  };
+}
+
+function updateGameHud() {
+  const scoreOutput = document.getElementById("hud-score");
+  const levelNumber = document.getElementById("hud-level-number");
+  const levelName = document.getElementById("hud-level-name");
+  const speedValues = document.getElementById("hud-speed-values");
+  const tideState = document.getElementById("hud-tide-state");
+  const collisionCount = document.getElementById("hud-collision-count");
+  const missionTime = document.getElementById("hud-mission-time");
+  const progress = document.getElementById("hud-objective-progress");
+  const progressPercent = document.getElementById("hud-objective-percent");
+  const progressDetail = document.getElementById("hud-objective-detail");
+  if (
+    !scoreOutput ||
+    !levelNumber ||
+    !levelName ||
+    !speedValues ||
+    !tideState ||
+    !collisionCount ||
+    !missionTime ||
+    !(progress instanceof HTMLProgressElement) ||
+    !progressPercent ||
+    !progressDetail
+  ) {
+    throw new Error("One or more game HUD indicators are missing.");
+  }
+
+  const level = levels[state.selectedLevel];
+  const objective = getObjectiveHudState();
+  const speeds = getActiveBelts()
+    .map((belt) => `${belt.id} ${belt.speed}`)
+    .join(" · ");
+  const tideText = `${tide.phase.toUpperCase()}${tide.transitionElapsedSeconds === null ? "" : " · REVERSING"}`;
+  const scoreText = String(scoreState.total).padStart(6, "0");
+  const collisionText = String(scoreState.collisionCount).padStart(2, "0");
+  const timeText = formatHudTime(scoreState.elapsedSeconds);
+
+  if (scoreOutput.textContent !== scoreText) scoreOutput.textContent = scoreText;
+  if (levelNumber.textContent !== String(state.selectedLevel + 1).padStart(2, "0")) {
+    levelNumber.textContent = String(state.selectedLevel + 1).padStart(2, "0");
+  }
+  if (levelName.textContent !== level.name) levelName.textContent = level.name;
+  if (speedValues.textContent !== (speeds || "—")) speedValues.textContent = speeds || "—";
+  if (tideState.textContent !== tideText) tideState.textContent = tideText;
+  tideState.dataset.hudTide = tide.phase;
+  if (collisionCount.textContent !== collisionText) collisionCount.textContent = collisionText;
+  if (missionTime.textContent !== timeText) missionTime.textContent = timeText;
+  if (progress.value !== objective.progress) progress.value = objective.progress;
+  progress.hidden = !objective.hasObjective;
+  const percentText = objective.hasObjective ? `${objective.progress}% · ${objective.status}` : objective.status;
+  if (progressPercent.textContent !== percentText) progressPercent.textContent = percentText;
+  if (progressDetail.textContent !== objective.detail) progressDetail.textContent = objective.detail;
+  const progressText = `${objective.progress}%`;
+  if (progress.textContent !== progressText) progress.textContent = progressText;
 }
 
 function showMenuView(activeView) {
@@ -399,6 +559,31 @@ function setConveyorSpeed(beltId, requestedSpeed) {
   updateTutorialGuide();
   updateTutorialObjectiveHud();
   updateSplitChallengeHud();
+  awardTargetAlignment(belt);
+  updateGameHud();
+}
+
+function awardTargetAlignment(belt) {
+  if (!scoreState.active || scoreState.awardedTargets.has(belt.id)) {
+    return;
+  }
+
+  const level = levels[state.selectedLevel];
+  const targetSpeed = level.tutorial
+    ? ({ A: 24, B: 20 })[belt.id]
+    : level.challenge?.targets[belt.id];
+  if (targetSpeed === undefined || belt.speed !== targetSpeed) {
+    return;
+  }
+
+  scoreState.awardedTargets.add(belt.id);
+  scoreState.total += TARGET_ALIGNMENT_POINTS;
+  updateGameHud();
+}
+
+function awardScore(points) {
+  scoreState.total += points;
+  updateGameHud();
 }
 
 function selectConveyor(beltId, focusSlider = false) {
@@ -509,6 +694,11 @@ function configureLevel(level) {
     belt.y = layout.y;
     belt.width = layout.width;
     belt.collisionOccurred = false;
+    belt.contactActive = false;
+    belt.collisionIncidentCount = 0;
+    belt.warningEpisodeActive = false;
+    belt.warningHadContact = false;
+    belt.lastWarningCollisionCount = 0;
     const cargoCount = level.cargoCounts?.[belt.id] ?? startingCargo.length;
     if (cargoCount < 1 || cargoCount > startingCargo.length) {
       throw new RangeError(`Invalid cargo count for conveyor ${belt.id}.`);
@@ -587,6 +777,7 @@ function updateTutorialObjectiveHud() {
 
   panel.hidden = tutorialObjective.status === "inactive";
   if (panel.hidden) {
+    updateGameHud();
     return;
   }
 
@@ -631,6 +822,7 @@ function updateTutorialObjectiveHud() {
   if (message.getAttribute("aria-live") !== liveMode) {
     message.setAttribute("aria-live", liveMode);
   }
+  updateGameHud();
 }
 
 function startSplitChallenge() {
@@ -689,6 +881,7 @@ function updateSplitChallengeHud() {
 
   panel.hidden = splitChallenge.status === "inactive";
   if (panel.hidden) {
+    updateGameHud();
     return;
   }
 
@@ -753,6 +946,7 @@ function updateSplitChallengeHud() {
   if (message.getAttribute("aria-live") !== liveMode) {
     message.setAttribute("aria-live", liveMode);
   }
+  updateGameHud();
 }
 
 function updateTide(deltaSeconds) {
@@ -830,6 +1024,7 @@ function updateTideHud() {
   if (label.textContent !== labelText) {
     label.textContent = labelText;
   }
+  updateGameHud();
 }
 
 function selectLevel(index) {
@@ -849,6 +1044,11 @@ function selectLevel(index) {
 
 function startGame() {
   const level = levels[state.selectedLevel];
+  scoreState.total = 0;
+  scoreState.collisionCount = 0;
+  scoreState.elapsedSeconds = 0;
+  scoreState.active = false;
+  scoreState.awardedTargets.clear();
   splitChallenge.status = "inactive";
   splitChallenge.elapsedSeconds = 0;
   splitChallenge.failureReason = null;
@@ -874,11 +1074,14 @@ function startGame() {
       startSplitChallenge();
     }
   }
+  scoreState.active = true;
+  updateGameHud();
   document.getElementById("return-menu-button").focus();
   playInterfaceTone();
 }
 
 function returnToMenu() {
+  scoreState.active = false;
   state.tutorialActive = false;
   tutorialObjective.status = "inactive";
   tutorialObjective.elapsedSeconds = 0;
@@ -1249,9 +1452,11 @@ function calculateCollisionBraking(belt, beltWidth, beltHeight) {
     cargo.collisionFactor = 1;
   }
   if (belt.cargo.length < 2) {
+    belt.contactActive = false;
     return;
   }
 
+  let contactDetected = false;
   const direction = belt.direction === "right" ? 1 : -1;
   const orderedCargo = [...belt.cargo].sort((first, second) =>
     direction * (first.position - second.position),
@@ -1274,6 +1479,7 @@ function calculateCollisionBraking(belt, beltWidth, beltHeight) {
 
     if (gap <= objectWidth) {
       belt.collisionOccurred = true;
+      contactDetected = true;
     }
 
     if (gap > warningDistance) {
@@ -1306,6 +1512,15 @@ function calculateCollisionBraking(belt, beltWidth, beltHeight) {
     belt.trackBrakeFactor = Math.min(belt.trackBrakeFactor, brakeFactor);
     belt.collisionBraking = belt.collisionBraking || brakeFactor < 1;
   }
+
+  if (contactDetected && !belt.contactActive) {
+    belt.collisionIncidentCount += 1;
+    if (scoreState.active) {
+      scoreState.collisionCount += 1;
+      updateGameHud();
+    }
+  }
+  belt.contactActive = contactDetected;
 }
 
 function getShadowCenterX(timeSeconds = elapsed) {
@@ -1392,6 +1607,24 @@ function updateCollisionWarning(belt) {
   const warning = document.querySelector(`[data-collision-warning="${belt.id}"]`);
   if (!warning) {
     throw new Error(`Collision warning for conveyor ${belt.id} is missing.`);
+  }
+
+  if (belt.collisionWarning) {
+    if (!belt.warningEpisodeActive) {
+      belt.warningEpisodeActive = true;
+      belt.warningHadContact =
+        belt.collisionIncidentCount > belt.lastWarningCollisionCount;
+    }
+    if (belt.collisionIncidentCount > belt.lastWarningCollisionCount) {
+      belt.warningHadContact = true;
+    }
+  } else if (belt.warningEpisodeActive) {
+    if (!belt.warningHadContact && scoreState.active) {
+      awardScore(SAFE_BRAKE_POINTS);
+    }
+    belt.warningEpisodeActive = false;
+    belt.warningHadContact = false;
+    belt.lastWarningCollisionCount = belt.collisionIncidentCount;
   }
 
   warning.hidden = !belt.collisionWarning;
@@ -2167,6 +2400,13 @@ function animationFrame(timestamp) {
     : 0;
   previousFrameTimestamp = timestamp;
   elapsed = timestamp / 1000;
+  const previousMissionSecond = Math.floor(scoreState.elapsedSeconds);
+  if (scoreState.active && deltaSeconds > 0) {
+    scoreState.elapsedSeconds += deltaSeconds;
+    if (Math.floor(scoreState.elapsedSeconds) !== previousMissionSecond) {
+      updateGameHud();
+    }
+  }
   updateTide(deltaSeconds);
   updateConveyorCargo(deltaSeconds);
   updateTutorialObjective(deltaSeconds);

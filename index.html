@@ -187,6 +187,44 @@
         </div>
       </section>
 
+      <section class="game-hud" aria-label="Game HUD">
+        <div class="hud-metrics">
+          <div class="hud-metric hud-score">
+            <span class="hud-label">SCORE</span>
+            <output id="hud-score" aria-live="polite">000000</output>
+          </div>
+          <div class="hud-metric hud-level">
+            <span class="hud-label">LEVEL</span>
+            <strong id="hud-level-number">01</strong>
+            <small id="hud-level-name">Tutorial Room</small>
+          </div>
+          <div class="hud-metric hud-speed">
+            <span class="hud-label">CONVEYOR SPEED</span>
+            <output id="hud-speed-values">A 28 · B 22</output>
+          </div>
+          <div class="hud-metric hud-tide">
+            <span class="hud-label">TIDE STATE</span>
+            <strong id="hud-tide-state" data-hud-tide="flood">FLOOD</strong>
+          </div>
+          <div class="hud-metric hud-collisions">
+            <span class="hud-label">COLLISIONS</span>
+            <output id="hud-collision-count" aria-live="polite">00</output>
+          </div>
+          <div class="hud-metric hud-timer">
+            <span class="hud-label">MISSION TIME</span>
+            <output id="hud-mission-time">00:00</output>
+          </div>
+        </div>
+        <div class="hud-objective">
+          <div class="hud-objective-heading">
+            <span class="hud-label">OBJECTIVE PROGRESS</span>
+            <strong id="hud-objective-percent">0%</strong>
+          </div>
+          <progress class="hud-progress" id="hud-objective-progress" max="100" value="0" aria-label="Objective progress">0%</progress>
+          <p id="hud-objective-detail" role="status" aria-live="polite">Awaiting mission launch</p>
+        </div>
+      </section>
+
       <aside class="tutorial-objective" id="tutorial-objective" aria-labelledby="tutorial-objective-title" hidden>
         <div class="tutorial-objective-header">
           <div>
