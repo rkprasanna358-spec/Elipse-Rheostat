@@ -47,7 +47,7 @@ const conveyorBelts = [
     direction: "left",
     cargo: [
       { position: 0.28, kind: "crate", color: "#91b6d2" },
-      { position: 0.76, kind: "canister", color: "#d7a8df" },
+      { position: 0.76, kind: "orb", color: "#c59bef" },
     ],
   },
 ];
@@ -190,7 +190,7 @@ function setConveyorSpeed(beltId, requestedSpeed) {
   belt.speed = Math.max(minimum, Math.min(maximum, snapped));
   updateSpeedControl(belt);
   updateConveyorCargo(0);
-  drawScene(elapsed);
+  drawScene(elapsed, reducedMotion ? 0 : elapsed);
 }
 
 function selectLevel(index) {
@@ -316,22 +316,22 @@ function resizeCanvas() {
   sceneHeight = bounds.height;
   context.setTransform(pixelWidth / sceneWidth, 0, 0, pixelHeight / sceneHeight, 0, 0);
   updateConveyorCargo(0);
-  drawScene(elapsed);
+  drawScene(elapsed, reducedMotion ? 0 : elapsed);
 }
 
-function drawScene(time) {
+function drawScene(time, ambientTime = time) {
   if (!sceneWidth || !sceneHeight) {
     return;
   }
 
   context.clearRect(0, 0, sceneWidth, sceneHeight);
   drawBackground(context, sceneWidth, sceneHeight);
-  drawStars(context, sceneWidth, sceneHeight, time);
+  drawStars(context, sceneWidth, sceneHeight, ambientTime);
   drawDome(context, sceneWidth, sceneHeight);
   drawCelestialBodies(context, sceneWidth, sceneHeight);
   drawObservatoryFloor(context, sceneWidth, sceneHeight);
-  drawSolarPenumbra(context, sceneWidth, sceneHeight, time);
-  drawEclipseInstrument(context, sceneWidth, sceneHeight, time);
+  drawSolarPenumbra(context, sceneWidth, sceneHeight, ambientTime);
+  drawEclipseInstrument(context, sceneWidth, sceneHeight, ambientTime);
   drawLaneMarkings(context, sceneWidth, sceneHeight);
   for (const belt of conveyorBelts) {
     drawConveyor(context, belt, sceneWidth, sceneHeight, time);
@@ -906,6 +906,30 @@ function drawCargo(ctx, x, y, beltHeight, kind, color, zone) {
     ctx.fill();
     ctx.strokeStyle = "rgba(255, 242, 213, 0.75)";
     ctx.stroke();
+  } else if (kind === "orb") {
+    const orbY = y + itemHeight * 0.08;
+    const orb = ctx.createRadialGradient(
+      x - itemWidth * 0.15,
+      orbY - itemHeight * 0.15,
+      1,
+      x,
+      orbY,
+      itemWidth * 0.52,
+    );
+    orb.addColorStop(0, "#f5eaff");
+    orb.addColorStop(0.35, color);
+    orb.addColorStop(1, "#372b50");
+    ctx.beginPath();
+    ctx.arc(x, orbY, itemWidth * 0.42, 0, Math.PI * 2);
+    ctx.fillStyle = orb;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(235, 219, 255, 0.85)";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(x, orbY, itemWidth * 0.65, itemHeight * 0.22, -0.3, 0, Math.PI * 2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.stroke();
   } else {
     roundedRect(ctx, x - itemWidth / 2, y - itemHeight * 0.45, itemWidth, itemHeight, 2);
     const body = ctx.createLinearGradient(x, y - itemHeight / 2, x, y + itemHeight);
@@ -927,6 +951,13 @@ function drawCargo(ctx, x, y, beltHeight, kind, color, zone) {
       ctx.moveTo(x + itemWidth * 0.32, y - itemHeight * 0.2);
       ctx.lineTo(x - itemWidth * 0.32, y + itemHeight * 0.34);
       ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.ellipse(x, y - itemHeight * 0.38, itemWidth * 0.32, 2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#b9c9c8";
+      ctx.fill();
+      ctx.fillStyle = "rgba(235, 255, 250, 0.55)";
+      ctx.fillRect(x - itemWidth * 0.22, y - itemHeight * 0.25, 2, itemHeight * 0.48);
     }
   }
   if (zone !== "clear") {
@@ -1070,10 +1101,9 @@ function animationFrame(timestamp) {
   previousFrameTimestamp = timestamp;
   elapsed = timestamp / 1000;
   updateConveyorCargo(deltaSeconds);
-  drawScene(elapsed);
-  if (!reducedMotion) {
-    requestAnimationFrame(animationFrame);
-  }
+  // Conveyor motion is core game feedback; reduced motion only freezes ambient animation.
+  drawScene(elapsed, reducedMotion ? 0 : elapsed);
+  requestAnimationFrame(animationFrame);
 }
 
 resizeCanvas();
@@ -1085,8 +1115,4 @@ if (typeof ResizeObserver !== "undefined") {
   window.addEventListener("resize", resizeCanvas, { passive: true });
 }
 
-if (reducedMotion) {
-  drawScene(0);
-} else {
-  requestAnimationFrame(animationFrame);
-}
+requestAnimationFrame(animationFrame);
