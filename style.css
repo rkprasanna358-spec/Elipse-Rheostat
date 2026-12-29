@@ -880,6 +880,96 @@ button:focus-visible {
   font-size: 0.9rem;
 }
 
+.tutorial-guide[hidden] {
+  display: none;
+}
+
+.tutorial-guide {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 13px;
+  padding: 13px 16px;
+  border: 1px solid rgb(118 228 212 / 24%);
+  border-radius: 5px;
+  background:
+    linear-gradient(110deg, rgb(118 228 212 / 8%), transparent 48%),
+    linear-gradient(145deg, #15242b, #101920);
+  box-shadow: inset 0 0 24px rgb(118 228 212 / 3%);
+}
+
+.tutorial-guide-marker {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #82d9cc;
+  font-family: var(--mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.07em;
+}
+
+.tutorial-guide-marker strong {
+  color: #72828c;
+  font-size: 0.5rem;
+  font-weight: 400;
+}
+
+.tutorial-guide-copy h2 {
+  margin: 0 0 4px;
+  color: #e0ece9;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.tutorial-guide-copy p {
+  margin: 0;
+  color: #9aa8ae;
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.tutorial-feedback {
+  display: block;
+  min-height: 1em;
+  margin-top: 5px;
+  color: #76e4d4;
+  font-size: 0.63rem;
+}
+
+.tutorial-guide-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.tutorial-guide-actions button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgb(143 160 178 / 24%);
+  border-radius: 3px;
+  background: rgb(8 14 20 / 55%);
+  color: #aab8bd;
+  font-size: 0.63rem;
+  cursor: pointer;
+}
+
+.tutorial-guide-actions button:hover:not(:disabled) {
+  border-color: rgb(118 228 212 / 62%);
+  color: #d7eeea;
+}
+
+.tutorial-guide-actions button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.tutorial-guide-actions .tutorial-next-button {
+  border-color: rgb(118 228 212 / 42%);
+  background: rgb(118 228 212 / 10%);
+  color: #a8ece2;
+}
+
 .game-layout {
   display: grid;
   grid-template-columns: minmax(210px, 240px) minmax(0, 1fr) minmax(220px, 250px);
@@ -2301,6 +2391,23 @@ button:focus-visible {
 
   .instruction-card p {
     font-size: 0.67rem;
+  }
+
+  .tutorial-guide {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .tutorial-guide-marker {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .tutorial-guide-actions {
+    justify-content: end;
+    flex-wrap: wrap;
   }
 
   .game-layout {

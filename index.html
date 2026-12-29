@@ -81,8 +81,8 @@
               <button class="level-card is-selected" type="button" data-level="0" aria-pressed="true">
                 <span class="level-number">01 <i>AVAILABLE</i></span>
                 <span class="level-orb orb-first" aria-hidden="true"></span>
-                <strong>First Light</strong>
-                <span class="level-detail">Celestial deck · Dome 03</span>
+                <strong>Tutorial Room</strong>
+                <span class="level-detail">Beginner guide · Rheostat basics</span>
                 <span class="level-check" aria-hidden="true">✓</span>
               </button>
               <button class="level-card" type="button" data-level="1" aria-pressed="false">
@@ -101,7 +101,7 @@
               </button>
             </div>
             <div class="level-launch-row">
-              <span class="selected-level-label">SELECTED FIELD <strong id="selected-level-name" aria-live="polite">First Light</strong></span>
+              <span class="selected-level-label">SELECTED FIELD <strong id="selected-level-name" aria-live="polite">Tutorial Room</strong></span>
               <button class="menu-button menu-button-primary launch-button" type="button" data-action="launch-level">
                 <span>Enter observatory</span><span class="button-arrow" aria-hidden="true">↗</span>
               </button>
@@ -120,7 +120,7 @@
               <article class="instruction-card">
                 <span class="instruction-index">01</span>
                 <h3>Choose a field</h3>
-                <p>Open Level Selection and choose an observatory destination to preview.</p>
+                <p>Open Level Selection and start with Tutorial Room for a guided first run.</p>
               </article>
               <article class="instruction-card">
                 <span class="instruction-index">02</span>
@@ -186,6 +186,23 @@
           <span>FIELD NOTES <strong>07.24</strong></span>
         </div>
       </section>
+
+      <aside class="tutorial-guide" id="tutorial-guide" aria-labelledby="tutorial-step-title" hidden>
+        <div class="tutorial-guide-marker">
+          <span>GUIDED CALIBRATION</span>
+          <strong data-tutorial-count>STEP 1 / 4</strong>
+        </div>
+        <div class="tutorial-guide-copy">
+          <h2 id="tutorial-step-title" data-tutorial-title></h2>
+          <p data-tutorial-copy></p>
+          <span class="tutorial-feedback" data-tutorial-feedback role="status" aria-live="polite"></span>
+        </div>
+        <div class="tutorial-guide-actions">
+          <button type="button" data-tutorial-action="previous">Back</button>
+          <button class="tutorial-next-button" type="button" data-tutorial-action="next">Continue</button>
+          <button type="button" data-tutorial-action="skip">Skip</button>
+        </div>
+      </aside>
 
       <div class="game-layout">
         <aside class="control-panel panel" aria-labelledby="controls-title">

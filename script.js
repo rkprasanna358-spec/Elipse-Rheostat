@@ -92,10 +92,11 @@ const soundButtons = document.querySelectorAll("[data-action='toggle-sound']");
 const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
 const levels = [
   {
-    name: "First Light",
-    label: "FIRST LIGHT",
-    title: "The quiet side of the eclipse",
-    context: "Outer observatory · night shift",
+    name: "Tutorial Room",
+    label: "TUTORIAL ROOM",
+    title: "Tutorial Room",
+    context: "Training deck · guided calibration",
+    tutorial: true,
   },
   {
     name: "Umbra Crossing",
@@ -114,7 +115,47 @@ const state = {
   selectedLevel: 0,
   soundEnabled: true,
   selectedBeltId: "A",
+  tutorialActive: false,
+  tutorialStep: 0,
+  tutorialActive: false,
+  tutorialStep: 0,
 };
+const tutorialSteps = [
+  {
+    title: "Select Rail A",
+    description: "Each rheostat controls one conveyor. Click Rail A or press 1; the selected panel will glow.",
+    selectBeltId: null,
+    isComplete: () => state.selectedBeltId === "A",
+    incompleteHint: "Select Rail A with the mouse or press 1.",
+    completeHint: "Rail A is selected. Continue when you are ready.",
+  },
+  {
+    title: "Align Rail A",
+    description: "Use its rheostat to set a gentle target: lower Rail A from 28 to 24 px/s with minus/Down, or drag the slider.",
+    selectBeltId: "A",
+    isComplete: () => conveyorBelts.find((belt) => belt.id === "A").speed <= 24,
+    incompleteHint: "Lower Rail A to 24 px/s or less to continue.",
+    completeHint: "Good. The cargo readout shows speed after shadow effects.",
+  },
+  {
+    title: "Coordinate Rail B",
+    description: "Select Rail B with the mouse or press 2, then lower it from 22 to 20 px/s. Each belt keeps its own speed.",
+    selectBeltId: null,
+    isComplete: () =>
+      state.selectedBeltId === "B" &&
+      conveyorBelts.find((belt) => belt.id === "B").speed <= 20,
+    incompleteHint: "Select Rail B and lower it to 20 px/s or less.",
+    completeHint: "Both belts now have independently tuned speeds.",
+  },
+  {
+    title: "Prevent cargo collisions",
+    description: "Cargo rides with its belt's direction and speed. Watch the gap alerts: automatic braking slows a follower when cargo closes in, then releases as space opens.",
+    selectBeltId: null,
+    isComplete: () => true,
+    incompleteHint: "Watch the live cargo readouts and collision alerts.",
+    completeHint: "You are ready to run the observatory.",
+  },
+];
 let audioContext;
 
 function showMenuView(activeView) {
@@ -218,6 +259,7 @@ function setConveyorSpeed(beltId, requestedSpeed) {
   updateSpeedControl(belt);
   updateConveyorCargo(0);
   drawScene(elapsed, reducedMotion ? 0 : elapsed);
+  updateTutorialGuide();
 }
 
 function selectConveyor(beltId, focusSlider = false) {
@@ -247,6 +289,7 @@ function selectConveyor(beltId, focusSlider = false) {
     }
     slider.focus();
   }
+  updateTutorialGuide();
 }
 
 function adjustSelectedConveyor(delta) {
@@ -257,8 +300,88 @@ function adjustSelectedConveyor(delta) {
   setConveyorSpeed(belt.id, belt.speed + delta);
 }
 
+function updateTutorialGuide() {
+  const guide = document.getElementById("tutorial-guide");
+  if (!guide) {
+    throw new Error("The tutorial guide is missing.");
+  }
+  guide.hidden = !state.tutorialActive;
+  if (!state.tutorialActive) {
+    return;
+  }
+
+  const step = tutorialSteps[state.tutorialStep];
+  const title = guide.querySelector("[data-tutorial-title]");
+  const description = guide.querySelector("[data-tutorial-copy]");
+  const count = guide.querySelector("[data-tutorial-count]");
+  const feedback = guide.querySelector("[data-tutorial-feedback]");
+  const previousButton = guide.querySelector("[data-tutorial-action='previous']");
+  const nextButton = guide.querySelector("[data-tutorial-action='next']");
+  if (!step || !title || !description || !count || !feedback || !previousButton || !nextButton) {
+    throw new Error("Tutorial guide controls are incomplete.");
+  }
+
+  const complete = step.isComplete();
+  const finalStep = state.tutorialStep === tutorialSteps.length - 1;
+  title.textContent = step.title;
+  description.textContent = step.description;
+  count.textContent = `STEP ${state.tutorialStep + 1} / ${tutorialSteps.length}`;
+  feedback.textContent = complete ? step.completeHint : step.incompleteHint;
+  previousButton.disabled = state.tutorialStep === 0;
+  nextButton.disabled = !complete;
+  nextButton.textContent = finalStep ? "Finish tutorial" : "Continue";
+}
+
+function configureTutorialRoom() {
+  state.tutorialActive = false;
+  state.tutorialStep = 0;
+  tide.phase = "flood";
+  tide.elapsedSeconds = 0;
+  tide.transitionElapsedSeconds = null;
+  tide.movementFactor = 1;
+  tide.directionsReversed = false;
+  reverseConveyorDirections("flood");
+  updateTideHud();
+
+  const startingSpeeds = { A: 28, B: 22 };
+  for (const belt of conveyorBelts) {
+    belt.cargo[0].position = belt.id === "A" ? 0.43 : 0.29;
+    belt.cargo[1].position = belt.id === "A" ? 0.62 : 0.48;
+    setConveyorSpeed(belt.id, startingSpeeds[belt.id]);
+  }
+
+  selectConveyor("B");
+  state.tutorialActive = true;
+  updateConveyorCargo(0);
+  updateTutorialGuide();
+}
+
+function changeTutorialStep(delta) {
+  const currentStep = tutorialSteps[state.tutorialStep];
+  if (!currentStep || (delta > 0 && !currentStep.isComplete())) {
+    return;
+  }
+
+  const nextIndex = state.tutorialStep + delta;
+  if (nextIndex >= tutorialSteps.length) {
+    state.tutorialActive = false;
+    updateTutorialGuide();
+    return;
+  }
+  if (nextIndex < 0) {
+    return;
+  }
+
+  state.tutorialStep = nextIndex;
+  const nextStep = tutorialSteps[nextIndex];
+  if (nextStep.selectBeltId) {
+    selectConveyor(nextStep.selectBeltId);
+  }
+  updateTutorialGuide();
+}
+
 function updateTide(deltaSeconds) {
-  if (deltaSeconds <= 0) {
+  if (deltaSeconds <= 0 || state.tutorialActive) {
     return;
   }
 
@@ -352,11 +475,19 @@ function startGame() {
   document.getElementById("active-level-label").textContent = level.label;
   menu.hidden = true;
   gameScreen.hidden = false;
+  if (level.tutorial) {
+    configureTutorialRoom();
+  } else {
+    state.tutorialActive = false;
+    updateTutorialGuide();
+  }
   document.getElementById("return-menu-button").focus();
   playInterfaceTone();
 }
 
 function returnToMenu() {
+  state.tutorialActive = false;
+  updateTutorialGuide();
   gameScreen.hidden = true;
   menu.hidden = false;
   showMenuView(document.getElementById("menu-home"));
@@ -375,6 +506,17 @@ document.addEventListener("click", (event) => {
 
   const button = event.target.closest("button");
   if (!button || button.disabled) {
+    return;
+  }
+
+  if (button.dataset.tutorialAction) {
+    if (button.dataset.tutorialAction === "skip") {
+      state.tutorialActive = false;
+      updateTutorialGuide();
+    } else {
+      changeTutorialStep(button.dataset.tutorialAction === "next" ? 1 : -1);
+    }
+    playInterfaceTone();
     return;
   }
 
