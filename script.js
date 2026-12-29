@@ -1,1 +1,409 @@
-// Gameplay systems will be initialized here when the game is implemented.
+const canvas = document.getElementById("game-canvas");
+
+if (!(canvas instanceof HTMLCanvasElement)) {
+  throw new Error("The observatory canvas could not be found.");
+}
+
+const context = canvas.getContext("2d");
+
+if (!context) {
+  throw new Error("A 2D canvas rendering context is not available.");
+}
+
+const stars = [
+  { x: 0.08, y: 0.2, size: 1.1, phase: 0.4 },
+  { x: 0.16, y: 0.42, size: 1.5, phase: 1.2 },
+  { x: 0.23, y: 0.29, size: 1, phase: 2.5 },
+  { x: 0.31, y: 0.16, size: 1.2, phase: 0.8 },
+  { x: 0.4, y: 0.34, size: 0.9, phase: 2.1 },
+  { x: 0.57, y: 0.19, size: 1.3, phase: 1.6 },
+  { x: 0.68, y: 0.3, size: 1, phase: 0.1 },
+  { x: 0.77, y: 0.17, size: 1.5, phase: 2.8 },
+  { x: 0.85, y: 0.38, size: 1.1, phase: 1.1 },
+  { x: 0.92, y: 0.23, size: 0.9, phase: 2.3 },
+  { x: 0.12, y: 0.57, size: 0.9, phase: 1.7 },
+  { x: 0.89, y: 0.55, size: 1.2, phase: 0.6 },
+];
+
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let sceneWidth = 0;
+let sceneHeight = 0;
+let elapsed = 0;
+
+function resizeCanvas() {
+  const bounds = canvas.getBoundingClientRect();
+
+  if (!bounds.width || !bounds.height) {
+    return;
+  }
+
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelWidth = Math.round(bounds.width * pixelRatio);
+  const pixelHeight = Math.round(bounds.height * pixelRatio);
+
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+  }
+
+  sceneWidth = bounds.width;
+  sceneHeight = bounds.height;
+  context.setTransform(pixelWidth / sceneWidth, 0, 0, pixelHeight / sceneHeight, 0, 0);
+  drawScene(elapsed);
+}
+
+function drawScene(time) {
+  if (!sceneWidth || !sceneHeight) {
+    return;
+  }
+
+  context.clearRect(0, 0, sceneWidth, sceneHeight);
+  drawBackground(context, sceneWidth, sceneHeight);
+  drawStars(context, sceneWidth, sceneHeight, time);
+  drawDome(context, sceneWidth, sceneHeight);
+  drawEclipseInstrument(context, sceneWidth, sceneHeight, time);
+  drawObservatoryFloor(context, sceneWidth, sceneHeight);
+  drawConveyor(context, sceneWidth * 0.025, sceneHeight * 0.79, sceneWidth * 0.36, "A", time, 1);
+  drawConveyor(context, sceneWidth * 0.615, sceneHeight * 0.79, sceneWidth * 0.36, "B", time, -1);
+  drawPlatform(context, sceneWidth, sceneHeight);
+  drawSceneLabels(context, sceneWidth, sceneHeight);
+}
+
+function drawBackground(ctx, width, height) {
+  const background = ctx.createLinearGradient(0, 0, 0, height);
+  background.addColorStop(0, "#111b29");
+  background.addColorStop(0.55, "#111a24");
+  background.addColorStop(1, "#0b1118");
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, width, height);
+
+  const glow = ctx.createRadialGradient(width * 0.5, height * 0.48, 0, width * 0.5, height * 0.48, width * 0.58);
+  glow.addColorStop(0, "rgba(54, 105, 113, 0.3)");
+  glow.addColorStop(1, "rgba(20, 33, 45, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
+}
+
+function drawStars(ctx, width, height, time) {
+  for (const star of stars) {
+    const twinkle = 0.65 + Math.sin(time * 1.4 + star.phase) * 0.25;
+    ctx.beginPath();
+    ctx.fillStyle = `rgba(208, 235, 231, ${twinkle})`;
+    ctx.shadowColor = "rgba(173, 235, 226, 0.7)";
+    ctx.shadowBlur = star.size * 5;
+    ctx.arc(width * star.x, height * star.y, star.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+}
+
+function drawDome(ctx, width, height) {
+  const centerX = width * 0.5;
+  const top = height * 0.105;
+  const horizon = height * 0.745;
+  const side = width * 0.035;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(side, horizon);
+  ctx.quadraticCurveTo(width * 0.11, top + height * 0.03, centerX, top);
+  ctx.quadraticCurveTo(width * 0.89, top + height * 0.03, width - side, horizon);
+  ctx.strokeStyle = "rgba(135, 184, 190, 0.3)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(side, horizon);
+  ctx.quadraticCurveTo(width * 0.5, height * 0.64, width - side, horizon);
+  ctx.lineTo(width - side, height);
+  ctx.lineTo(side, height);
+  ctx.closePath();
+  const floor = ctx.createLinearGradient(0, horizon, 0, height);
+  floor.addColorStop(0, "rgba(50, 82, 88, 0.13)");
+  floor.addColorStop(1, "rgba(6, 11, 16, 0.6)");
+  ctx.fillStyle = floor;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(side, horizon);
+  ctx.quadraticCurveTo(width * 0.5, height * 0.64, width - side, horizon);
+  ctx.strokeStyle = "rgba(136, 196, 190, 0.32)";
+  ctx.shadowColor = "rgba(113, 206, 194, 0.3)";
+  ctx.shadowBlur = 12;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  for (const fraction of [-0.88, -0.62, -0.34, 0, 0.34, 0.62, 0.88]) {
+    const endX = centerX + width * fraction * 0.48;
+    ctx.beginPath();
+    ctx.moveTo(centerX, top + 2);
+    ctx.quadraticCurveTo(centerX + width * fraction * 0.15, height * 0.2, endX, horizon);
+    ctx.strokeStyle = "rgba(135, 184, 190, 0.13)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  ctx.beginPath();
+  ctx.moveTo(width * 0.12, height * 0.66);
+  ctx.quadraticCurveTo(centerX, height * 0.54, width * 0.88, height * 0.66);
+  ctx.strokeStyle = "rgba(135, 184, 190, 0.1)";
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawEclipseInstrument(ctx, width, height, time) {
+  const centerX = width * 0.5;
+  const centerY = height * 0.465;
+  const radius = Math.min(width * 0.27, height * 0.235, 132);
+
+  const glow = ctx.createRadialGradient(centerX, centerY, radius * 0.08, centerX, centerY, radius * 1.08);
+  glow.addColorStop(0, "rgba(220, 164, 100, 0.2)");
+  glow.addColorStop(0.43, "rgba(89, 190, 176, 0.1)");
+  glow.addColorStop(1, "rgba(45, 106, 116, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(centerX - radius * 1.1, centerY - radius * 1.1, radius * 2.2, radius * 2.2);
+
+  drawOrbit(ctx, centerX, centerY, radius * 0.97, radius * 0.46, -0.34, "rgba(118, 228, 212, 0.27)");
+  drawOrbit(ctx, centerX, centerY, radius * 0.79, radius * 0.49, 0.92 + time * 0.035, "rgba(231, 180, 107, 0.34)");
+  drawOrbit(ctx, centerX, centerY, radius * 0.7, radius * 0.57, -0.82, "rgba(118, 228, 212, 0.42)");
+
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius * 0.43, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(231, 180, 107, 0.42)";
+  ctx.lineWidth = 1;
+  ctx.shadowColor = "rgba(231, 180, 107, 0.35)";
+  ctx.shadowBlur = 13;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  const corona = ctx.createRadialGradient(centerX, centerY, radius * 0.24, centerX, centerY, radius * 0.43);
+  corona.addColorStop(0, "rgba(8, 14, 21, 0)");
+  corona.addColorStop(0.72, "rgba(13, 20, 26, 0.1)");
+  corona.addColorStop(0.91, "rgba(239, 190, 121, 0.28)");
+  corona.addColorStop(1, "rgba(97, 204, 189, 0.04)");
+  ctx.fillStyle = corona;
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius * 0.43, 0, Math.PI * 2);
+  ctx.fill();
+
+  const disc = ctx.createRadialGradient(centerX - radius * 0.12, centerY - radius * 0.15, 0, centerX, centerY, radius * 0.34);
+  disc.addColorStop(0, "#202b32");
+  disc.addColorStop(0.72, "#111921");
+  disc.addColorStop(1, "#080d13");
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius * 0.34, 0, Math.PI * 2);
+  ctx.fillStyle = disc;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(205, 190, 157, 0.68)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(centerX - radius * 0.75, centerY);
+  ctx.lineTo(centerX + radius * 0.75, centerY);
+  ctx.moveTo(centerX, centerY - radius * 0.75);
+  ctx.lineTo(centerX, centerY + radius * 0.75);
+  ctx.strokeStyle = "rgba(118, 228, 212, 0.17)";
+  ctx.stroke();
+
+  drawOrbitNode(ctx, centerX, centerY, radius * 0.97, radius * 0.46, -0.34, time, "#76e4d4");
+  drawOrbitNode(ctx, centerX, centerY, radius * 0.79, radius * 0.49, 0.92 + time * 0.035, time, "#e7b46b");
+}
+
+function drawOrbit(ctx, centerX, centerY, radiusX, radiusY, rotation, color) {
+  ctx.beginPath();
+  ctx.ellipse(centerX, centerY, radiusX, radiusY, rotation, 0, Math.PI * 2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function drawOrbitNode(ctx, centerX, centerY, radiusX, radiusY, rotation, time, color) {
+  const angle = time * 0.14 + rotation;
+  const x = centerX + Math.cos(angle) * radiusX;
+  const y = centerY + Math.sin(angle) * radiusY;
+  ctx.beginPath();
+  ctx.arc(x, y, 3, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 9;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function drawObservatoryFloor(ctx, width, height) {
+  const horizon = height * 0.745;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(width * 0.2, horizon);
+  ctx.lineTo(width * 0.8, horizon);
+  ctx.lineTo(width, height);
+  ctx.lineTo(0, height);
+  ctx.closePath();
+  ctx.clip();
+
+  ctx.strokeStyle = "rgba(119, 164, 166, 0.09)";
+  ctx.lineWidth = 1;
+  for (let index = -4; index <= 4; index += 1) {
+    ctx.beginPath();
+    ctx.moveTo(width * (0.5 + index * 0.065), horizon);
+    ctx.lineTo(width * (0.5 + index * 0.28), height);
+    ctx.stroke();
+  }
+
+  for (let index = 1; index <= 4; index += 1) {
+    const y = horizon + (height - horizon) * (index / 5);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawConveyor(ctx, x, y, width, label, time, direction) {
+  const height = Math.max(28, Math.min(42, width * 0.13));
+  const radius = 4;
+
+  ctx.save();
+  roundedRect(ctx, x, y, width, height, radius);
+  const belt = ctx.createLinearGradient(0, y, 0, y + height);
+  belt.addColorStop(0, "#34444a");
+  belt.addColorStop(0.24, "#1c282e");
+  belt.addColorStop(0.78, "#10171d");
+  belt.addColorStop(1, "#26363c");
+  ctx.fillStyle = belt;
+  ctx.fill();
+  ctx.clip();
+
+  ctx.fillStyle = "rgba(139, 173, 174, 0.42)";
+  ctx.fillRect(x, y + 4, width, 2);
+  ctx.fillStyle = "rgba(5, 10, 14, 0.78)";
+  ctx.fillRect(x, y + height - 5, width, 2);
+
+  const spacing = 15;
+  const offset = (time * 13 * direction) % spacing;
+  ctx.strokeStyle = "rgba(157, 181, 179, 0.52)";
+  ctx.lineWidth = 2;
+  for (let stripe = -spacing; stripe < width + spacing; stripe += spacing) {
+    const stripeX = x + stripe + offset;
+    ctx.beginPath();
+    ctx.moveTo(stripeX, y + 10);
+    ctx.lineTo(stripeX - 5, y + height - 9);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = "#52656a";
+  ctx.lineWidth = 1;
+  roundedRect(ctx, x, y, width, height, radius);
+  ctx.stroke();
+
+  for (const rollerX of [x + 2, x + width - 2]) {
+    ctx.beginPath();
+    ctx.arc(rollerX, y + height / 2, height * 0.29, 0, Math.PI * 2);
+    ctx.fillStyle = "#121b20";
+    ctx.fill();
+    ctx.strokeStyle = "#718286";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rollerX, y + height / 2, 2, 0, Math.PI * 2);
+    ctx.fillStyle = "#8abeb8";
+    ctx.fill();
+  }
+
+  ctx.fillStyle = "#91a4a7";
+  ctx.font = "9px Consolas, monospace";
+  ctx.textAlign = "left";
+  ctx.fillText(`TRANSFER RAIL ${label}`, x + 3, y - 6);
+}
+
+function drawPlatform(ctx, width, height) {
+  const centerX = width * 0.5;
+  const y = height * 0.79;
+  const platformWidth = width * 0.28;
+  const platformHeight = 7;
+
+  ctx.save();
+  roundedRect(ctx, centerX - platformWidth / 2, y, platformWidth, platformHeight, 3);
+  const platform = ctx.createLinearGradient(0, y, 0, y + platformHeight);
+  platform.addColorStop(0, "#526368");
+  platform.addColorStop(1, "#152126");
+  ctx.fillStyle = platform;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(170, 197, 194, 0.55)";
+  ctx.stroke();
+
+  for (let index = 0; index < 5; index += 1) {
+    const lightX = centerX - platformWidth * 0.4 + (platformWidth * 0.8 * index) / 4;
+    ctx.beginPath();
+    ctx.arc(lightX, y + platformHeight / 2, 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#76e4d4";
+    ctx.shadowColor = "#76e4d4";
+    ctx.shadowBlur = 6;
+    ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+function drawSceneLabels(ctx, width, height) {
+  ctx.save();
+  ctx.fillStyle = "rgba(161, 189, 190, 0.8)";
+  ctx.font = "9px Consolas, monospace";
+  ctx.textAlign = "left";
+  ctx.fillText("HELIOCENTRIC", width * 0.1, height * 0.31);
+  ctx.fillText("ALIGNMENT ARRAY", width * 0.1, height * 0.31 + 13);
+  ctx.strokeStyle = "rgba(118, 228, 212, 0.65)";
+  ctx.beginPath();
+  ctx.moveTo(width * 0.1, height * 0.31 + 19);
+  ctx.lineTo(width * 0.1 + 26, height * 0.31 + 19);
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#b5c3c4";
+  ctx.font = "10px Consolas, monospace";
+  ctx.fillText("LUNAR BODY IX", width * 0.5, height * 0.68);
+  ctx.fillStyle = "#71818a";
+  ctx.font = "8px Consolas, monospace";
+  ctx.fillText("UMBRA IN TRANSIT", width * 0.5, height * 0.68 + 14);
+  ctx.restore();
+}
+
+function roundedRect(ctx, x, y, width, height, radius) {
+  const corner = Math.min(radius, width / 2, height / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + corner, y);
+  ctx.lineTo(x + width - corner, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + corner);
+  ctx.lineTo(x + width, y + height - corner);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - corner, y + height);
+  ctx.lineTo(x + corner, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - corner);
+  ctx.lineTo(x, y + corner);
+  ctx.quadraticCurveTo(x, y, x + corner, y);
+  ctx.closePath();
+}
+
+function animationFrame(timestamp) {
+  elapsed = timestamp / 1000;
+  drawScene(elapsed);
+  if (!reducedMotion) {
+    requestAnimationFrame(animationFrame);
+  }
+}
+
+resizeCanvas();
+
+if (typeof ResizeObserver !== "undefined") {
+  const resizeObserver = new ResizeObserver(resizeCanvas);
+  resizeObserver.observe(canvas);
+} else {
+  window.addEventListener("resize", resizeCanvas, { passive: true });
+}
+
+if (reducedMotion) {
+  drawScene(0);
+} else {
+  requestAnimationFrame(animationFrame);
+}

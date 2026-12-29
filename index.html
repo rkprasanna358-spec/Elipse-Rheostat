@@ -107,72 +107,23 @@
         </aside>
 
         <section class="observatory" aria-label="Observatory dome and central game area">
+          <canvas
+            class="game-canvas"
+            id="game-canvas"
+            width="1280"
+            height="720"
+            role="img"
+            aria-label="A star-filled observatory dome with a central eclipse instrument and conveyor rails"
+          >
+            Your browser does not support the canvas element.
+          </canvas>
+
           <div class="scene-hud">
             <div class="location-chip">
               <span class="location-dot" aria-hidden="true"></span>
               DOME 03 <span>/</span> CELESTIAL DECK
             </div>
             <div class="scene-coordinate">ALT <strong>28.4°</strong><span> · </span> AZ <strong>061°</strong></div>
-          </div>
-
-          <div class="dome-architecture" aria-hidden="true">
-            <span class="dome-rib rib-one"></span>
-            <span class="dome-rib rib-two"></span>
-            <span class="dome-rib rib-three"></span>
-            <span class="dome-rib rib-four"></span>
-            <span class="dome-horizon"></span>
-          </div>
-
-          <div class="star star-one" aria-hidden="true"></div>
-          <div class="star star-two" aria-hidden="true"></div>
-          <div class="star star-three" aria-hidden="true"></div>
-          <div class="star star-four" aria-hidden="true"></div>
-          <div class="star star-five" aria-hidden="true"></div>
-          <div class="star star-six" aria-hidden="true"></div>
-
-          <div class="instrument-label">
-            <span class="instrument-label-line"></span>
-            <span>HELIOCENTRIC<br />ALIGNMENT ARRAY</span>
-          </div>
-
-          <div class="eclipse-instrument" aria-hidden="true">
-            <div class="orbit orbit-outer"></div>
-            <div class="orbit orbit-middle"></div>
-            <div class="orbit orbit-inner"></div>
-            <div class="orbit-node node-top"></div>
-            <div class="orbit-node node-side"></div>
-            <div class="eclipse-glow"></div>
-            <div class="eclipse-disc"></div>
-            <div class="eclipse-corona"></div>
-            <span class="instrument-crosshair crosshair-horizontal"></span>
-            <span class="instrument-crosshair crosshair-vertical"></span>
-          </div>
-
-          <div class="instrument-caption">
-            <span class="caption-rule"></span>
-            <span class="caption-title">LUNAR BODY <strong>IX</strong></span>
-            <span class="caption-subtitle">UMBRA IN TRANSIT</span>
-          </div>
-
-          <div class="dome-floor" aria-hidden="true"></div>
-          <div class="conveyor conveyor-left" aria-hidden="true">
-            <span class="conveyor-label">TRANSFER RAIL <b>A</b></span>
-            <span class="belt-track"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-            <span class="belt-end belt-end-left"></span>
-            <span class="belt-end belt-end-right"></span>
-          </div>
-          <div class="conveyor conveyor-right" aria-hidden="true">
-            <span class="conveyor-label">TRANSFER RAIL <b>B</b></span>
-            <span class="belt-track"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-            <span class="belt-end belt-end-left"></span>
-            <span class="belt-end belt-end-right"></span>
-          </div>
-          <div class="floor-platform" aria-hidden="true">
-            <span class="platform-light"></span>
-            <span class="platform-light"></span>
-            <span class="platform-light"></span>
-            <span class="platform-light"></span>
-            <span class="platform-light"></span>
           </div>
 
           <div class="scene-footer">
